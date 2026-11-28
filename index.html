@@ -92,6 +92,12 @@ const PROD={
  'MAP':{u:'tn',cat:'fert',pres:[['Big bag 1 tn',1],['Bolsa 50 kg',0.05]]},
  'Silobolsa 9 pies':{u:'bolsas',cat:'bol',pres:[['Unidad',1]]}
 };
+const SEMNAMES=['agropiro','lotus tenuis','lotus','vicia','vicia inoculada','raigrás','raigras anual','festuca','alfalfa grupo 9 rr','avena elena','maíz viptera cl'];
+function catOf(p){const k=p.toLowerCase();if(k.indexOf('semilla')===0||SEMNAMES.indexOf(k)>=0)return 'sem';if(k==='map'||k==='urea'||k.indexOf('yeso')===0)return 'fert';if(k.indexOf('silobolsa')===0)return 'bol';return 'fito';}
+function ensureProd(p,u){if(!p||PROD[p])return;u=u||'L';
+  const pr=u==='L'?[['Bidón 20 L',20]]:u==='kg'?[['Por kg',1]]:u==='tn'?[['Por tn',1]]:[['Unidad',1]];
+  PROD[p]={u:u==='bolsa'?'bolsas':u,cat:catOf(p),pres:pr};}
+function ensureAll(){S.jobs.forEach(j=>(j.rec||[]).forEach(r=>ensureProd(r.p,r.u)));Object.keys(S.stock||{}).forEach(p=>ensureProd(p,'L'));}
 const CATS=[['fito','Fitosanitarios'],['sem','Semillas'],['fert','Fertilizantes'],['bol','Bolsas']];
 const CATCH={fito:'Fitosanit.',sem:'Semillas',fert:'Fertiliz.',bol:'Bolsas'};
 const PROVS=[
@@ -214,7 +220,7 @@ async function flush(){
 async function cargarTodo(){
   const d=await apiCall('getAll',{usuario:S.user.usuario,pin:S.user.pin});
   S.jobs=d.jobs||[];S.stock=Object.assign({},d.stock||{});S.lotes=d.lotes||[];S.crono=d.crono||[];S.compras=d.compras||[];
-  Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});
+  ensureAll();Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});
 }
 setInterval(()=>{if(!REAL()||!S.user)return;if(dirtyN()){flush();return;}
   const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')||S.sheet)return;
@@ -460,16 +466,16 @@ V.cosecha=()=>{
 
 /* ---- Cargar trabajos ---- */
 V.cargar=()=>{
-  const sin=S.jobs.filter(j=>j.tipo==='fum'&&j.lote===null&&j.estado==='pend');
+  const sin=S.jobs.filter(j=>j.lote===null&&j.estado==='pend');const hechosN=S.jobs.filter(j=>j.estado==='hecho').length;
   const pend=S.jobs.filter(j=>j.estado==='pend');
   const fumP=pend.filter(j=>j.tipo==='fum').length,sieP=pend.filter(j=>j.tipo==='sie').length;
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Cargar trabajos</h1><div class="sub">Subí el Excel de órdenes que manda el ingeniero.</div></div>
   <div class="body" style="gap:12px">
   <button class="card" data-a="toast" data-t="En esta demo el Excel ya está leído. En la versión real elegís el archivo acá." style="border:2px dashed #2f6b3a;background:#e3efe5;display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer">${ico('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12l5 6M14 12l-5 6"/>','#1d2a1f',40)}<div><b class="sg" style="font-size:17px">12-Nov-NV_y_CC_2026_1.xlsx</b><div class="muted">Hoja OT leída · tocá para cambiar el archivo</div></div></button>
   <div class="card"><b class="sg" style="font-size:19px">Esto es lo que leí</b>
-   <div class="tr"><span>Trabajos en total</span><b class="sg" style="font-size:18px">311</b></div><div class="tr"><span>Ya realizados <span class="muted">(historial)</span></span><b class="sg" style="font-size:18px">281</b></div><div class="tr"><span>Pendientes <span class="muted">(${fumP} fumigación · ${sieP} siembra)</span></span><b class="sg" style="font-size:18px">${pend.length}</b></div>
+   <div class="tr"><span>Trabajos en total</span><b class="sg" style="font-size:18px">${S.jobs.length}</b></div><div class="tr"><span>Ya realizados <span class="muted">(historial)</span></span><b class="sg" style="font-size:18px">${hechosN}</b></div><div class="tr"><span>Pendientes <span class="muted">(${fumP} fumigación · ${sieP} siembra)</span></span><b class="sg" style="font-size:18px">${pend.length}</b></div>
    <div class="muted" style="margin-top:6px">Las órdenes con varios lotes se separan en un trabajo por lote. Los que ya estaban cargados se saltean.</div></div>
-  ${sin.length?`<div class="card"><div class="row"><b class="sg" style="font-size:19px">Confirmá los lotes</b><span class="chip amb">${sin.length} trabajo${sin.length>1?'s':''}</span></div><div class="muted" style="margin:4px 0">No pude saber a qué lotes corresponden:</div>${sin.map(j=>`<div class="tr"><span>${esc(j.etapa)} · ${esc(j.cultivo)} · ${fmt(j.ha)} ha</span><button class="back" data-a="elegir" data-id="${j.id}">Elegir</button></div>`).join('')}</div>`:'<div class="note g">Todos los lotes confirmados. ✓</div>'}
+  ${sin.length?`<div class="card"><div class="row"><b class="sg" style="font-size:19px">Confirmá los lotes</b><span class="chip amb">${sin.length} trabajo${sin.length>1?'s':''}</span></div><div class="muted" style="margin:4px 0">No pude saber a qué lotes corresponden:</div>${sin.map(j=>`<div class="tr"><span>${esc(TNOM[j.tipo])} · ${esc(j.etapa)} · ${esc(j.cultivo)} · ${fmt(j.ha)} ha${j.lotesTxt?'<br><span class="muted" style="font-size:12px">En el Excel dice: '+esc(j.lotesTxt)+'</span>':''}</span><button class="back" data-a="elegir" data-id="${j.id}">Elegir</button></div>`).join('')}</div>`:'<div class="note g">Todos los lotes confirmados. ✓</div>'}
   <button class="item" data-a="go" data-n="mail" style="min-height:56px"><span style="font-weight:600">Carga automática desde el mail</span>${chev}</button>
   </div><div class="foot"><button class="btn" data-a="importar">Importar ${pend.length} pendientes</button><div class="muted" style="text-align:center">También podés cargar un trabajo a mano desde “Cargar”.</div></div>${navHtml('cargar')}</div>`;
 };
