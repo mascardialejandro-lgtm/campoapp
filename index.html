@@ -420,7 +420,7 @@ V.tablero=()=>{
   <div class="row" style="gap:8px;margin-top:12px">${tabs.map(([k,n])=>`<button class="pill ${t===k?'on':''}" style="flex:1;border-radius:12px;padding:0 6px;font-size:14px" data-a="tabT" data-v="${k}">${n}</button>`).join('')}</div></div>
   <div class="body" style="gap:12px">${cards}
   <button class="item" data-a="go" data-n="agri" style="min-height:52px"><span style="font-weight:600">Ver qué falta por establecimiento</span>${chev}</button>
-  <button class="item" data-a="go" data-n="crono" style="min-height:52px"><span style="font-weight:600">Cronograma de la semana</span>${chev}</button></div>${navHtml('tablero')}</div>`;
+  </div>${navHtml('tablero')}</div>`;
 };
 
 V.fum=()=>{
@@ -522,7 +522,7 @@ V.cargar=()=>{
   const sin=S.jobs.filter(j=>j.lote===null&&j.estado==='pend');const hechosN=S.jobs.filter(j=>j.estado==='hecho').length;
   const pend=S.jobs.filter(j=>j.estado==='pend');
   const fumP=pend.filter(j=>j.tipo==='fum').length,sieP=pend.filter(j=>j.tipo==='sie').length;
-  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Cargar trabajos</h1><div class="sub">Subí el Excel de órdenes que manda el ingeniero.</div></div>
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cargar trabajos</h1>${logoBtn()}</div><div class="sub">Subí el Excel de órdenes que manda el ingeniero.</div></div>
   <div class="body" style="gap:12px">
   <button class="card" data-a="toast" data-t="En esta demo el Excel ya está leído. En la versión real elegís el archivo acá." style="border:2px dashed #2f6b3a;background:#e3efe5;display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer">${ico('<path d="M6 3h9l4 4v14H6z"/><path d="M9 12l5 6M14 12l-5 6"/>','#1d2a1f',40)}<div><b class="sg" style="font-size:17px">12-Nov-NV_y_CC_2026_1.xlsx</b><div class="muted">Hoja OT leída · tocá para cambiar el archivo</div></div></button>
   <div class="card"><b class="sg" style="font-size:19px">Esto es lo que leí</b>
@@ -592,10 +592,14 @@ V.ingreso=()=>{
 /* ---- Stock ---- */
 V.stock=()=>{
   const n=needs();const c=S.stockC;
-  const rows=Object.keys(PROD).filter(p=>PROD[p].cat===c).map(p=>{const hay=S.stock[p]||0,res=n[p]?n[p].nec:0,disp=hay-res;return {p,hay,res,disp,u:PROD[p].u};});
+  const all=Object.keys(PROD).map(p=>{const hay=S.stock[p]||0,res=n[p]?n[p].nec:0,disp=hay-res;return {p,hay,res,disp,u:PROD[p].u,cat:PROD[p].cat};});
+  const falt=r=>r.disp<-1e-9;
+  const nFalt=k=>all.filter(r=>r.cat===k&&falt(r)).length;
+  const rows=all.filter(r=>r.cat===c).sort((a,b)=>(falt(b)-falt(a))||0);
+  const faltRows=rows.filter(falt);
   const d=x=>fmt(x,Math.abs(x)<10&&x%1?1:0);
-  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Stock</h1>${logoBtn()}</div><div class="sub">Lo que hay, lo reservado y lo disponible</div><div class="pills" style="margin-top:12px;gap:6px">${CATS_ARR.map(k=>`<button class="pill ${c===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="stockc" data-v="${k}">${CATCH[k]}</button>`).join('')}</div></div>
-  <div class="body" style="gap:10px">${rows.map(r=>`<div class="card"><div class="row"><b style="font-size:18px">${esc(r.p)}</b><b class="sg" style="font-size:24px">${d(r.disp)} ${r.u}</b></div><div class="row" style="margin-top:4px"><span class="muted">Hay ${d(r.hay)} ${r.u} · reservado ${d(r.res)} ${r.u}</span>${r.disp<-1e-9?`<span class="chip amb">Falta ${d(-r.disp)} ${r.u}</span>`:`<span class="chip grn">OK</span>`}</div></div>`).join('')}
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Stock</h1>${logoBtn()}</div><div class="sub">Lo que hay, lo reservado y lo disponible</div><div class="pills" style="margin-top:12px;gap:6px">${CATS_ARR.map(k=>`<button class="pill ${c===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="stockc" data-v="${k}">${CATCH[k]}${nFalt(k)?` <span class="chip amb" style="margin-left:4px;padding:2px 8px">${nFalt(k)}</span>`:''}</button>`).join('')}</div></div>
+  <div class="body" style="gap:10px">${faltRows.length?`<div class="card" style="border:2px solid #e7c26a;background:#fff8e6"><b class="sg" style="font-size:19px">Faltantes de ${CATCH[c].toLowerCase()}</b><div class="muted" style="margin:2px 0 6px">Lo que falta para hacer los trabajos pendientes</div>${faltRows.map(r=>`<div class="tr"><span>${esc(r.p)}</span><b>${d(-r.disp)} ${r.u}</b></div>`).join('')}<button class="btn" data-a="go" data-n="acomprar" style="margin-top:10px;min-height:48px">Ver qué comprar</button></div>`:`<div class="note g">No falta nada de ${CATCH[c].toLowerCase()} para los trabajos pendientes.</div>`}${rows.map(r=>`<div class="card"><div class="row"><b style="font-size:18px">${esc(r.p)}</b><b class="sg" style="font-size:24px">${d(r.disp)} ${r.u}</b></div><div class="row" style="margin-top:4px"><span class="muted">Hay ${d(r.hay)} ${r.u} · reservado ${d(r.res)} ${r.u}</span>${r.disp<-1e-9?`<span class="chip amb">Falta ${d(-r.disp)} ${r.u}</span>`:`<span class="chip grn">OK</span>`}</div></div>`).join('')}
   <div class="note g">Reservado = lo que piden las aplicaciones pendientes. Si el disponible es negativo, esas aplicaciones quedan “Sin insumos”.</div></div>${navHtml('stock')}</div>`;
 };
 
@@ -662,11 +666,11 @@ V.crono=()=>{
     const hoy=d===HOY;
     return `<div class="card" style="${hoy?'border:2px solid #2f6b3a':''}"><div class="row"><b class="sg" style="font-size:19px">${l.replace(' · hoy',' · <span style="font-weight:500">hoy</span>')}</b><b style="font-size:13px;color:${bad?'#9a2a1c':'#2f6b3a'}">${tots.filter(x=>x.t>0||m!=='todas').map(x=>(m==='todas'?(x.k==='pulv'?'Pulv. ':'Semb. '):'')+fmt(x.t)+' / '+CAP[x.k]+' ha').join(' · ')}</b></div>
     <div class="list" style="gap:6px;margin-top:8px">${es.map(e=>`<button data-a="mover" data-id="${e.id}" style="text-align:left;border:0;border-radius:10px;padding:9px 12px;background:${(S.crono.filter(z=>z.d===d&&z.m===e.m).reduce((a,z)=>a+z.ha,0)>CAP[e.m])?'#fbefd2':'#e3efe5'};cursor:pointer"><b style="font-size:14px">${esc(e.t)}</b><div class="muted" style="font-size:12px">${e.m==='pulv'?'Pulv.':'Semb.'} · ${fmt(e.ha)} ha</div></button>`).join('')||'<div class="muted">Sin trabajos.</div>'}</div></div>`;}).join('');
-  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Cronograma</h1><div class="sub">Semana del 24 al 28 de noviembre</div><div class="pills" style="margin-top:10px;gap:6px">${[['pulv','Pulverizadora'],['semb','Sembradora'],['todas','Todas']].map(([k,n])=>`<button class="pill ${m===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="cronom" data-v="${k}">${n}</button>`).join('')}</div></div>
-  <div class="body" style="gap:10px">${cards}${over.length?`<div class="note a">${over.join(' y ')} se pasa${over.length>1?'n':''} de la capacidad. Tocá un trabajo para moverlo a otro día.</div>`:'<div class="note g">Todos los días entran en la capacidad de la máquina.</div>'}</div></div>`;
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cronograma</h1>${logoBtn()}</div><div class="sub">Semana del 24 al 28 de noviembre</div><div class="pills" style="margin-top:10px;gap:6px">${[['pulv','Pulverizadora'],['semb','Sembradora'],['todas','Todas']].map(([k,n])=>`<button class="pill ${m===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="cronom" data-v="${k}">${n}</button>`).join('')}</div></div>
+  <div class="body" style="gap:10px">${cards}${over.length?`<div class="note a">${over.join(' y ')} se pasa${over.length>1?'n':''} de la capacidad. Tocá un trabajo para moverlo a otro día.</div>`:'<div class="note g">Todos los días entran en la capacidad de la máquina.</div>'}</div>${navHtml('crono')}</div>`;
 };
 
-function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['fum','Fumigar'],['cargar','Cargar'],['lotes','Lotes'],['stock','Stock']].map(([k,n])=>`<button class="${on===k?'on':''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>`;}
+function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['crono','Cronograma'],['lotes','Lotes'],['stock','Stock'],['cargar','Cargar']].map(([k,n])=>`<button class="${on===k?'on':''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>`;}
 
 /* ===================== SHEETS ===================== */
 function sheetHtml(){
