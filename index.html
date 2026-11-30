@@ -428,6 +428,7 @@ V.tancada=()=>{
   <div class="card"><div class="row"><span style="font-size:15px;color:#4b5648">Con esta carga cubrís</span><b class="sg" style="font-size:32px">${fmt(ha,2)} ha</b></div>
    <div style="display:flex;height:22px;border-radius:11px;overflow:hidden;margin:10px 0 8px;background:#e6e3d6"><i style="width:${agua/TANK*100}%;background:#4a80b8"></i><i style="width:${prod/TANK*100}%;background:#c98a00"></i></div>
    <div class="row" style="font-size:13px"><span>Agua ${fmt(agua,0)} L</span><span>Producto ${fmt(prod,0)} L</span><b>${fmt(tot,0)} / ${fmt(TANK,0)} L</b></div><div class="muted" style="margin-top:6px">Queda libre ${fmt(libre,0)} L en el tanque</div></div>
+  <div class="card"><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" data-a-in="fecha" data-w="tan" max="${HOY}" value="${t.fecha||j.ultima||HOY}"></div>
   ${t.modo==='ha'?`<div class="card row"><span style="font-weight:600">Hectáreas de esta tancada</span><div class="step"><button data-a="tha" data-v="-1">−</button><b>${fmt(ha,1)}</b><button class="p" data-a="tha" data-v="1">+</button></div></div>`:''}
   <div class="card"><div class="sg" style="font-size:19px;font-weight:700;margin-bottom:4px">Producto para esta tancada</div>${j.rec.map(r=>`<div class="tr"><span>${esc(r.p)} <span class="muted">${fmt(r.d,2)} ${r.u}/ha</span></span><b>${fmt(r.d*ha,1)} ${r.u}</b></div>`).join('')}</div>
   <div class="row" style="gap:10px"><div class="card" style="flex:1;padding:12px 14px"><b class="sg" style="font-size:24px">${fmt(Math.max(0,faltan),2)}</b><div class="muted">ha faltan después</div></div><div class="card" style="flex:1;padding:12px 14px"><b class="sg" style="font-size:24px">${faltan>0.005?tancadas:0}</b><div class="muted">tancadas más</div></div></div>
@@ -446,7 +447,7 @@ V.real=()=>{
   ${dev.map(x=>`<div class="card"><b class="sg" style="font-size:18px">${esc(x.r.p)}</b><div class="muted">Previsto ${fmt(x.pl,1)} ${x.r.u}</div><div class="row" style="margin-top:8px;gap:8px"><input class="in" id="rq-${esc(x.r.p)}" data-a-in="real" data-p="${esc(x.r.p)}" inputmode="decimal" value="${fmt(x.v,2).replace('.','')}" style="font-size:22px;font-weight:700"><span style="font-weight:600;width:36px">${x.r.u}</span></div>
    <div style="font-size:13px;margin-top:6px;font-weight:600;color:${Math.abs(x.pc)>5?'#9a2a1c':Math.abs(x.d)<1e-9?'#2f6b3a':'#4b5648'}">${Math.abs(x.d)<1e-9?'Igual a lo previsto':(x.d>0?'+':'−')+fmt(Math.abs(x.d),1)+' '+x.r.u+' ('+(x.d>0?'+':'−')+fmt(Math.abs(x.pc),0)+' %)'}</div></div>`).join('')}
   ${alto.length?`<div class="note a">${alto.map(x=>esc(x.r.p)).join(', ')} se pasó más del 5 %. Si querés, dejá una nota.</div>`:''}
-  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="rfecha" max="${HOY}" value="${S.realFecha||HOY}"></div>
+  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="rfecha" data-a-in="fecha" data-w="real" max="${HOY}" value="${S.realFecha||HOY}"></div>
   <div><div class="lbl">Nota (opcional)</div><input class="in" id="rnota" placeholder="Ej: sobró caldo, se regó de más" value="${esc(S.realNota||'')}"></div></div>
   <div class="foot"><button class="btn" data-a="hecho" data-id="${j.id}">Hecho</button></div></div>`;
 };
@@ -460,7 +461,7 @@ V.cosecha=()=>{
   <div class="body" style="gap:12px">${f('rinde','Rinde (tn MV/ha)')}<div class="row" style="gap:10px"><div style="flex:1">${f('hum','Humedad (%)')}</div><div style="flex:1">${f('ms','Materia seca (%)')}</div></div>${f('largo','Largo de picado (mm)')}
   <div><div class="lbl">Destino</div><div class="seg">${['Semilla','Grano','Alimento'].map(d=>`<button class="${c.dest===d?'on':''}" data-a="cdest" data-v="${d}">${d}</button>`).join('')}</div></div>
   ${f('donde','Dónde va')}
-  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="cfecha" max="${HOY}" value="${HOY}"></div>
+  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="cfecha" data-a-in="fecha" data-w="cos" max="${HOY}" value="${S.cos.fecha||HOY}"></div>
   <div class="note g" style="font-size:14px"><b>Producción:</b> ${fmt(mv,1)} tn de materia verde · ${fmt(ms,1)} tn de materia seca <span class="muted">(rinde × ${fmt(j.ha)} ha)</span></div>
   <div class="muted">Los precios y el margen los ve solo el Master. Acá cargás los datos del trabajo.</div></div>
   <div class="foot"><button class="btn" data-a="cosfin" data-id="${j.id}">Guardar y terminar</button></div></div>`;
@@ -644,10 +645,10 @@ function render(){
 function setEstado(j,e){j.estado=e;}
 function startTancada(id){
   const j=S.jobs.find(x=>x.id===+id);if(j.estado==='pend'){j.estado='curso';markJob(j);}
-  S.tan={modo:'lleno',ha:10};go('tancada',{id:j.id});
+  S.tan={modo:'lleno',ha:10,fecha:j.ultima||HOY};go('tancada',{id:j.id});
 }
-function askReal(id){
-  const j=S.jobs.find(x=>x.id===+id);S.realIn={};S.realNota='';S.realFecha=HOY;
+function askReal(id,fecha){
+  const j=S.jobs.find(x=>x.id===+id);S.realIn={};S.realNota='';S.realFecha=fecha||j.ultima||HOY;
   j.rec.forEach(r=>S.realIn[r.p]=r.d*j.ha);
   go('real',{id:j.id});
 }
@@ -685,19 +686,19 @@ const ACT={
  empezar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';markJob(j);S.tabT='curso';toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j));},
  tmodo(e){S.tan.modo=e.dataset.v;render();},
  tha(e){S.tan.ha=Math.max(.5,Math.round((S.tan.ha+(+e.dataset.v))*10)/10);render();},
- regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;j.aplic=Math.min(j.ha,j.aplic+ha);markJob(j);
-   if(j.ha-j.aplic<0.005){toast('Cubriste todo el lote. Cargá lo que usaste de verdad.');askReal(j.id);}
+ regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;const fe=(S.tan&&S.tan.fecha&&S.tan.fecha<=HOY)?S.tan.fecha:HOY;j.aplic=Math.min(j.ha,j.aplic+ha);j.tancadas=(j.tancadas||[]).concat([{ha:ha,f:fe}]);j.ultima=fe;markJob(j);
+   if(j.ha-j.aplic<0.005){toast('Cubriste todo el lote. Cargá lo que usaste de verdad.');askReal(j.id,fe);}
    else{toast('Tancada registrada: '+fmt(ha,2)+' ha. Faltan '+fmt(j.ha-j.aplic,2)+' ha.');render();}},
  terminar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);
-   if(j.tipo==='pic'||j.tipo==='cos'){S.cos={rinde:'45',hum:'65',ms:'33',largo:'10',dest:'Alimento',donde:'Silobolsa 1'};go('cosecha',{id:j.id});}
-   else askReal(j.id);},
- hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';const fe=($('#rfecha')||{}).value||HOY;finalizar(j,S.realIn,nota,fe);
+   if(j.tipo==='pic'||j.tipo==='cos'){S.cos={rinde:'45',hum:'65',ms:'33',largo:'10',dest:'Alimento',donde:'Silobolsa 1',fecha:HOY};go('cosecha',{id:j.id});}
+   else askReal(j.id,(S.tan&&S.tan.fecha)||undefined);},
+ hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';const fe=S.realFecha||HOY;finalizar(j,S.realIn,nota,fe);
    S.fumTab='hechas';
    const dev=j.real.filter(x=>x.plan&&Math.abs(x.q-x.plan)/x.plan>.05);
    if(j.tipo==='fum'){S.stack=S.user.rol==='master'?[{n:'inicio',p:{}},{n:'agri',p:{}},{n:'fum',p:{}}]:[{n:'tablero',p:{}},{n:'fum',p:{}}];}else{S.tabT='hecho';S.stack=home();}
    toast('Hecho. Se descontó del stock lo que usaste'+(dev.length?' · desvío mayor al 5 % en '+dev.map(x=>x.p).join(', '):'')+'.');},
  cdest(e){S.cos.dest=e.dataset.v;render();},
- cosfin(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);finalizar(j,null,'',($('#cfecha')||{}).value||HOY);j.cosecha=Object.assign({},S.cos);markJob(j);S.tabT='hecho';S.stack=home();toast('Picado terminado: '+fmt((+S.cos.rinde||0)*j.ha,1)+' tn de materia verde.');},
+ cosfin(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);finalizar(j,null,'',S.cos.fecha||HOY);j.cosecha=Object.assign({},S.cos);delete j.cosecha.fecha;markJob(j);S.tabT='hecho';S.stack=home();toast('Picado terminado: '+fmt((+S.cos.rinde||0)*j.ha,1)+' tn de materia verde.');},
  elegir(e){S.sheet={t:'lote',id:+e.dataset.id};render();},
  setlote(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.lote=e.dataset.n;markJob(j);S.sheet=null;toast('Lote asignado: '+e.dataset.n);},
  closesheet(e){if(e.target===e.currentTarget||e.currentTarget.classList.contains('btn')){S.sheet=null;render();}},
@@ -748,6 +749,7 @@ document.addEventListener('input',ev=>{
   const num=v=>{const x=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isFinite(x)?x:0;};
   if(k==='real'){S.realIn[el.dataset.p]=num(el.value);const id=el.id;render();const n=document.getElementById(id);if(n){n.focus();const l=n.value.length;n.setSelectionRange(l,l);}}
   else if(k==='cos'){S.cos[el.dataset.k]=el.value;const id=el.dataset.k;const pos=el.selectionStart;render();const n=document.querySelector('[data-k="'+id+'"]');if(n){n.focus();n.setSelectionRange(pos,pos);}}
+  else if(k==='fecha'){const w=el.dataset.w;const v=el.value&&el.value<=HOY?el.value:HOY;if(w==='tan')S.tan.fecha=v;else if(w==='real')S.realFecha=v;else if(w==='cos')S.cos.fecha=v;}
   else if(k==='ing'){S.ing[el.dataset.k]=el.value;}
   else if(k==='iq'){S.ing.rows[+el.dataset.i].q=num(el.value);}
   else if(k==='pres'){const r=S.pedido.rows[+el.dataset.i];r.i=+el.value;r.n=Math.max(1,Math.ceil(r.falta/PROD[r.p].pres[r.i][1]-1e-9));render();}
