@@ -673,7 +673,22 @@ function sheetHtml(){
 }
 
 /* ===================== RENDER ===================== */
+/* Botón "atrás" del celular: vuelve a la pantalla anterior de la app en vez de salir */
+let HGUARD=false,HSKIP=0;
+function syncHist(){
+  try{
+    const deep=S.user&&S.stack.length>1;
+    if(deep&&!HGUARD){history.pushState({tc:1},'');HGUARD=true;}
+    else if(!deep&&HGUARD){HGUARD=false;HSKIP++;history.back();}
+  }catch(e){}
+}
+window.addEventListener('popstate',()=>{
+  if(HSKIP>0){HSKIP--;return;}
+  HGUARD=false;
+  if(S.user&&S.stack.length>1){S.stack.pop();render();window.scrollTo(0,0);}
+});
 function render(){
+  syncHist();
   const app=$('#app');
   let top=S.stack[S.stack.length-1];
   let h;
