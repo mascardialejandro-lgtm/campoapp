@@ -73,7 +73,8 @@ input.in,select.in{min-height:52px;width:100%;border:1px solid #bdb7a5;backgroun
 <div id="app"></div>
 <script>
 /* ===================== DATOS ===================== */
-const HOY='2026-11-26';
+const TC_API_URL='https://script.google.com/macros/s/AKfycbwg-pQdEVeSzi0OAH2xPKNe9dbnPCGe1ZVqC6PgGKG_xvELGqjLEOwZefc6WAjh1YO1/exec';
+const HOY=(()=>{try{const real=!!(new URLSearchParams(location.search).get('api')||TC_API_URL||localStorage.getItem('tc_api'));if(real){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}}catch(e){}return '2026-11-26';})();
 const CAMPOS={NV:'Nueva Vida',CC:'La Cina Cina',DP:'Don Pedro'};
 const CCORTO={NV:'NV',CC:'CC',DP:'Don Pedro'};
 const TIPOS=[['fum','Fumigación'],['sie','Siembra'],['fer','Fertilización'],['cos','Cosecha'],['pic','Picado'],['lab','Laboreo y otros']];
@@ -190,7 +191,6 @@ let crono=[
 const CAP={pulv:200,semb:80};
 
 /* ===================== CONEXIÓN ===================== */
-const TC_API_URL='https://script.google.com/macros/s/AKfycbwg-pQdEVeSzi0OAH2xPKNe9dbnPCGe1ZVqC6PgGKG_xvELGqjLEOwZefc6WAjh1YO1/exec';
 function apiUrl(){try{return new URLSearchParams(location.search).get('api')||TC_API_URL||localStorage.getItem('tc_api')||'';}catch(e){return TC_API_URL;}}
 const REAL=()=>!!apiUrl();
 async function apiCall(fn,args){
@@ -441,11 +441,12 @@ V.real=()=>{
   const R=S.realIn;
   const dev=j.rec.map(r=>{const pl=r.d*j.ha;const v=R[r.p];const d=v-pl;const pc=pl?d/pl*100:0;return {r,pl,v,d,pc};});
   const alto=dev.filter(x=>Math.abs(x.pc)>5);
-  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Lo que usaste de verdad</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${esc(j.etapa)} · ${fmt(j.ha)} ha</div></div>
-  <div class="body"><div class="muted" style="font-size:14px">Poné los litros o kilos que gastaste en total. Se descuentan del stock tal cual.</div>
+  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${j.rec.length?'Lo que usaste de verdad':'Terminar trabajo'}</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${esc(j.etapa)} · ${fmt(j.ha)} ha</div></div>
+  <div class="body">${j.rec.length?'<div class="muted" style="font-size:14px">Poné los litros o kilos que gastaste en total. Se descuentan del stock tal cual.</div>':''}
   ${dev.map(x=>`<div class="card"><b class="sg" style="font-size:18px">${esc(x.r.p)}</b><div class="muted">Previsto ${fmt(x.pl,1)} ${x.r.u}</div><div class="row" style="margin-top:8px;gap:8px"><input class="in" id="rq-${esc(x.r.p)}" data-a-in="real" data-p="${esc(x.r.p)}" inputmode="decimal" value="${fmt(x.v,2).replace('.','')}" style="font-size:22px;font-weight:700"><span style="font-weight:600;width:36px">${x.r.u}</span></div>
    <div style="font-size:13px;margin-top:6px;font-weight:600;color:${Math.abs(x.pc)>5?'#9a2a1c':Math.abs(x.d)<1e-9?'#2f6b3a':'#4b5648'}">${Math.abs(x.d)<1e-9?'Igual a lo previsto':(x.d>0?'+':'−')+fmt(Math.abs(x.d),1)+' '+x.r.u+' ('+(x.d>0?'+':'−')+fmt(Math.abs(x.pc),0)+' %)'}</div></div>`).join('')}
   ${alto.length?`<div class="note a">${alto.map(x=>esc(x.r.p)).join(', ')} se pasó más del 5 %. Si querés, dejá una nota.</div>`:''}
+  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="rfecha" max="${HOY}" value="${S.realFecha||HOY}"></div>
   <div><div class="lbl">Nota (opcional)</div><input class="in" id="rnota" placeholder="Ej: sobró caldo, se regó de más" value="${esc(S.realNota||'')}"></div></div>
   <div class="foot"><button class="btn" data-a="hecho" data-id="${j.id}">Hecho</button></div></div>`;
 };
@@ -459,6 +460,7 @@ V.cosecha=()=>{
   <div class="body" style="gap:12px">${f('rinde','Rinde (tn MV/ha)')}<div class="row" style="gap:10px"><div style="flex:1">${f('hum','Humedad (%)')}</div><div style="flex:1">${f('ms','Materia seca (%)')}</div></div>${f('largo','Largo de picado (mm)')}
   <div><div class="lbl">Destino</div><div class="seg">${['Semilla','Grano','Alimento'].map(d=>`<button class="${c.dest===d?'on':''}" data-a="cdest" data-v="${d}">${d}</button>`).join('')}</div></div>
   ${f('donde','Dónde va')}
+  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="cfecha" max="${HOY}" value="${HOY}"></div>
   <div class="note g" style="font-size:14px"><b>Producción:</b> ${fmt(mv,1)} tn de materia verde · ${fmt(ms,1)} tn de materia seca <span class="muted">(rinde × ${fmt(j.ha)} ha)</span></div>
   <div class="muted">Los precios y el margen los ve solo el Master. Acá cargás los datos del trabajo.</div></div>
   <div class="foot"><button class="btn" data-a="cosfin" data-id="${j.id}">Guardar y terminar</button></div></div>`;
@@ -645,14 +647,14 @@ function startTancada(id){
   S.tan={modo:'lleno',ha:10};go('tancada',{id:j.id});
 }
 function askReal(id){
-  const j=S.jobs.find(x=>x.id===+id);S.realIn={};S.realNota='';
+  const j=S.jobs.find(x=>x.id===+id);S.realIn={};S.realNota='';S.realFecha=HOY;
   j.rec.forEach(r=>S.realIn[r.p]=r.d*j.ha);
   go('real',{id:j.id});
 }
-function finalizar(j,realMap,nota){
+function finalizar(j,realMap,nota,fecha){
   j.real=j.rec.map(r=>({p:r.p,u:r.u,q:realMap?realMap[r.p]:r.d*j.ha,plan:r.d*j.ha}));
   j.real.forEach(x=>{S.stock[x.p]=Math.max(0,(S.stock[x.p]||0)-x.q);});
-  j.estado='hecho';j.hecho=HOY;j.aplic=j.ha;j.nota=nota||'';markJob(j);markStock();
+  j.estado='hecho';j.hecho=(fecha&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&fecha<=HOY)?fecha:HOY;j.aplic=j.ha;j.nota=nota||'';markJob(j);markStock();
 }
 const ACT={
  async login(){const u=($('#usr').value||'').trim().toLowerCase();const pin=$('#pin').value;
@@ -688,15 +690,14 @@ const ACT={
    else{toast('Tancada registrada: '+fmt(ha,2)+' ha. Faltan '+fmt(j.ha-j.aplic,2)+' ha.');render();}},
  terminar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);
    if(j.tipo==='pic'||j.tipo==='cos'){S.cos={rinde:'45',hum:'65',ms:'33',largo:'10',dest:'Alimento',donde:'Silobolsa 1'};go('cosecha',{id:j.id});}
-   else if(!j.rec.length){finalizar(j,null);S.stack=home();toast('Listo: '+TNOM[j.tipo]+' terminado.');S.tabT='hecho';}
    else askReal(j.id);},
- hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';finalizar(j,S.realIn,nota);
+ hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';const fe=($('#rfecha')||{}).value||HOY;finalizar(j,S.realIn,nota,fe);
    S.fumTab='hechas';
    const dev=j.real.filter(x=>x.plan&&Math.abs(x.q-x.plan)/x.plan>.05);
    if(j.tipo==='fum'){S.stack=S.user.rol==='master'?[{n:'inicio',p:{}},{n:'agri',p:{}},{n:'fum',p:{}}]:[{n:'tablero',p:{}},{n:'fum',p:{}}];}else{S.tabT='hecho';S.stack=home();}
    toast('Hecho. Se descontó del stock lo que usaste'+(dev.length?' · desvío mayor al 5 % en '+dev.map(x=>x.p).join(', '):'')+'.');},
  cdest(e){S.cos.dest=e.dataset.v;render();},
- cosfin(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);finalizar(j,null);j.cosecha=Object.assign({},S.cos);markJob(j);S.tabT='hecho';S.stack=home();toast('Picado terminado: '+fmt((+S.cos.rinde||0)*j.ha,1)+' tn de materia verde.');},
+ cosfin(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);finalizar(j,null,'',($('#cfecha')||{}).value||HOY);j.cosecha=Object.assign({},S.cos);markJob(j);S.tabT='hecho';S.stack=home();toast('Picado terminado: '+fmt((+S.cos.rinde||0)*j.ha,1)+' tn de materia verde.');},
  elegir(e){S.sheet={t:'lote',id:+e.dataset.id};render();},
  setlote(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.lote=e.dataset.n;markJob(j);S.sheet=null;toast('Lote asignado: '+e.dataset.n);},
  closesheet(e){if(e.target===e.currentTarget||e.currentTarget.classList.contains('btn')){S.sheet=null;render();}},
