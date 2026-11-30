@@ -364,7 +364,7 @@ V.falt=()=>{
 
 function jobCard(j){
   const late=isLate(j);const chips=[];
-  if(j.estado==='curso')chips.push('<span class="chip amb">En curso</span>');
+  if(j.estado==='curso'){chips.push('<span class="chip amb">En proceso</span>');if(late)chips.push('<span class="chip red">Atrasado</span>');}
   else{if(late)chips.push('<span class="chip red">Atrasado</span>');chips.push('<span class="chip blu">Pendiente</span>');}
   chips.push(`<span class="chip">${j.tipo==='fum'?'Fumigación · '+esc(j.etapa):TNOM[j.tipo]}</span>`);
   const rec=j.rec.length&&j.tipo!=='fum'&&j.tipo!=='pic'?`<div class="muted">Receta: ${j.rec.map(r=>esc(r.p.toLowerCase().includes('semilla')||r.p.includes('Maíz')?'semilla':r.p)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')} · sin precios</div>`:'';
@@ -378,11 +378,11 @@ function jobCard(j){
 }
 V.tablero=()=>{
   const mine=myJobs();const t=S.tabT;
-  const P=mine.filter(j=>j.estado==='pend'),C=mine.filter(j=>j.estado==='curso'),H=mine.filter(j=>j.estado==='hecho').sort((a,b)=>a.hecho<b.hecho?1:-1);
-  const lst=t==='pend'?P.sort((a,b)=>a.fecha<b.fecha?-1:1):t==='curso'?C:H;
+  const P=mine.filter(j=>j.estado==='pend'||j.estado==='curso'),H=mine.filter(j=>j.estado==='hecho').sort((a,b)=>a.hecho<b.hecho?1:-1);
+  const lst=t==='hecho'?H:P.sort((a,b)=>(a.estado==='curso'?0:1)-(b.estado==='curso'?0:1)||(a.fecha<b.fecha?-1:1));
   const vacio=(REAL()&&!S.jobs.length)?(S.user.rol==='master'?'<div class="card"><b>Todavía no hay datos cargados.</b><div class="muted" style="margin:6px 0 10px">Podés cargar datos de ejemplo para probar, o importar el Excel del ingeniero desde Cargar.</div><button class="btn sm" data-a="seeddemo">Cargar datos de ejemplo</button></div>':'<div class="card muted">Todavía no hay datos cargados. Avisale a Alejandro.</div>'):'';
   const cards=vacio||lst.length?vacio+lst.map(j=>t==='hecho'?`<div class="card"><div class="pills"><span class="chip grn">Hecho ${fd(j.hecho)}</span><span class="chip">${TNOM[j.tipo]}</span></div><div class="sg" style="font-size:20px;font-weight:700;margin-top:6px">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</div><div class="muted">${fmt(j.ha)} ha · ${esc(j.cultivo)}</div></div>`:jobCard(j)).join(''):'<div class="card muted">No hay trabajos acá.</div>';
-  const tabs=[['pend','Pendientes '+P.length],['curso','En curso '+C.length],['hecho','Listos']];
+  const tabs=[['pend','Pendientes '+P.length],['hecho','Listos']];
   return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1 style="font-size:24px">Trabajos de campo</h1><span class="chip grn">${esc(S.user.n)} · ${S.user.rol==='master'?'Master':'Operativo'}</span></div>
   <div class="row" style="gap:8px;margin-top:12px">${tabs.map(([k,n])=>`<button class="pill ${t===k?'on':''}" style="flex:1;border-radius:12px;padding:0 6px;font-size:14px" data-a="tabT" data-v="${k}">${n}</button>`).join('')}</div></div>
   <div class="body" style="gap:12px">${cards}
@@ -400,7 +400,7 @@ V.fum=()=>{
     btn=`<div class="foot"><button class="btn o" data-a="go" data-n="acomprar">Ver qué comprar</button></div>`;
   }else if(t==='listas'){
     msg='Tienen todos los insumos en stock.';
-    list=pl.listas.map(({j,curso})=>`<button class="item" data-a="tancada" data-id="${j.id}" style="display:block;text-align:left"><div class="row"><div class="col"><b style="font-size:18px" class="sg">${esc(lname(j))}</b><span class="muted">${esc(j.etapa)} · ${esc(j.cultivo)}</span></div><b style="font-size:16px">${fmt(j.ha)} ha</b></div><div class="pills" style="margin-top:6px">${curso?'<span class="chip amb">En curso</span>':isLate(j)?`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`:''}<span class="chip grn">Insumos listos</span></div></button>`).join('')||'<div class="card muted">Todavía no hay fumigaciones con insumos.</div>';
+    list=pl.listas.map(({j,curso})=>`<button class="item" data-a="tancada" data-id="${j.id}" style="display:block;text-align:left"><div class="row"><div class="col"><b style="font-size:18px" class="sg">${esc(lname(j))}</b><span class="muted">${esc(j.etapa)} · ${esc(j.cultivo)}</span></div><b style="font-size:16px">${fmt(j.ha)} ha</b></div><div class="pills" style="margin-top:6px">${curso?'<span class="chip amb">En proceso</span>':isLate(j)?`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`:''}<span class="chip grn">Insumos listos</span></div></button>`).join('')||'<div class="card muted">Todavía no hay fumigaciones con insumos.</div>';
     btn=`<div class="foot"><button class="btn" data-a="armar">Armar tancadas</button></div>`;
   }else{
     msg='Historial, de la más reciente a la más vieja.';
@@ -567,7 +567,7 @@ V.stock=()=>{
 };
 
 /* ---- Lotes ---- */
-function loteEstado(l){const js=S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo);if(js.some(j=>j.estado==='curso'))return ['En curso','amb'];if(js.some(j=>j.estado==='pend'))return ['Pendiente',''];return ['Terminado','grn'];}
+function loteEstado(l){const js=S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo);if(js.some(j=>j.estado==='curso'))return ['En proceso','amb'];if(js.some(j=>j.estado==='pend'))return ['Pendiente',''];return ['Terminado','grn'];}
 function loteUltimo(l){const ev=[...l.hist.map(h=>({f:h.f,t:h.t})),...S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo&&j.estado==='hecho').map(j=>({f:j.hecho,t:TNOM[j.tipo]}))].sort((a,b)=>a.f<b.f?1:-1);return ev[0]?ev[0].t+' '+fd(ev[0].f):'sin historial';}
 V.lotes=()=>{
   const q=S.loteQ.toLowerCase();
@@ -586,7 +586,7 @@ V.loted=()=>{
   const hechos=[...l.hist.map(h=>({f:h.f,t:h.t,d:h.d})),...js.filter(j=>j.estado==='hecho').map(j=>({f:j.hecho,t:TNOM[j.tipo]+(j.tipo==='fum'?' '+j.etapa.toLowerCase():''),d:(j.rec.length?j.rec.map(r=>r.p+' '+fmt(r.d,2)+' '+r.u).join(' + ')+' · ':'')+fmt(j.ha)+' ha'}))].sort((a,b)=>a.f<b.f?1:-1);
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${esc(l.n)}</h1><div class="sub">${fmt(l.ha)} ha · ${esc(CCORTO[l.campo])} · ${esc(l.cult)}</div></div>
   <div class="body" style="gap:12px"><div class="row" style="gap:10px;align-items:stretch">${[['Trabajos hechos',hechos.length,''],['Pendientes',pend.length,'lotepend'],['Campaña','26/27','']].map(([a,b,k])=>k&&b?`<button class="card" data-a="lotepend" style="flex:1;padding:12px;text-align:left;cursor:pointer;border:2px solid #c98a00;background:#fffaf0"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b> <span style="color:#7a4f00;font-size:12px;font-weight:700">Ver ›</span></button>`:`<div class="card" style="flex:1;padding:12px"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b></div>`).join('')}</div>
-  ${pend.length?`<div class="row" style="margin-top:4px"><b class="sg" style="font-size:19px">Pendiente</b><button class="back" data-a="lotepend">Ver los ${pend.length} ›</button></div><div class="list" style="gap:8px">${pend.map(j=>`<button class="item" data-a="openjob" data-id="${j.id}" style="min-height:58px;padding:10px 14px;background:#fffaf0;border-color:#ecd9a8"><div class="col"><b>${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</b><span class="muted">${fmt(j.ha)} ha · ${j.estado==='curso'?'En curso':'antes del '+fd(j.fecha)}</span></div>${chev}</button>`).join('')}</div>`:'<div class="note g">No tiene trabajos pendientes. ✓</div>'}
+  ${pend.length?`<div class="row" style="margin-top:4px"><b class="sg" style="font-size:19px">Pendiente</b><button class="back" data-a="lotepend">Ver los ${pend.length} ›</button></div><div class="list" style="gap:8px">${pend.map(j=>`<button class="item" data-a="openjob" data-id="${j.id}" style="min-height:58px;padding:10px 14px;background:#fffaf0;border-color:#ecd9a8"><div class="col"><b>${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</b><span class="muted">${fmt(j.ha)} ha · ${j.estado==='curso'?'En proceso':'antes del '+fd(j.fecha)}</span></div>${chev}</button>`).join('')}</div>`:'<div class="note g">No tiene trabajos pendientes. ✓</div>'}
   <b class="sg" style="font-size:19px;margin-top:10px">Qué se le hizo</b><div class="muted" style="margin-top:-6px">De lo más reciente a lo más viejo</div><div class="list" style="gap:14px;margin-top:4px">
   ${hechos.map(h=>`<div class="tl"><span class="dot"></span><div class="muted" style="font-size:12px">${fechaH(h.f)}</div><b class="sg" style="font-size:17px">${esc(h.t)}</b><div class="muted">${esc(h.d)}</div></div>`).join('')||'<div class="muted">Todavía no tiene trabajos hechos.</div>'}</div></div>${navHtml('lotes')}</div>`;
 };
@@ -594,13 +594,13 @@ V.lotepend=()=>{
   const p=S.stack[S.stack.length-1].p;
   const js=S.jobs.filter(j=>j.lote===p.n&&j.campo===p.c&&j.estado!=='hecho').sort((a,b)=>a.fecha<b.fecha?-1:1);
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Pendiente en ${esc(p.n)}</h1><div class="sub">${js.length} trabajo${js.length===1?'':'s'} · tocá uno para verlo</div></div>
-  <div class="body"><div class="list">${js.map(j=>`<button class="item" data-a="openjob" data-id="${j.id}" style="min-height:76px"><div class="col"><b style="font-size:17px">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</b><span class="muted">${esc(j.cultivo)} · ${fmt(j.ha)} ha</span><div class="pills" style="gap:6px;margin-top:4px">${j.estado==='curso'?'<span class="chip amb">En curso</span>':isLate(j)?`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`:`<span class="chip">${fd(j.fecha)}</span>`}</div></div>${chev}</button>`).join('')||'<div class="card muted">Nada pendiente.</div>'}</div></div></div>`;
+  <div class="body"><div class="list">${js.map(j=>`<button class="item" data-a="openjob" data-id="${j.id}" style="min-height:76px"><div class="col"><b style="font-size:17px">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</b><span class="muted">${esc(j.cultivo)} · ${fmt(j.ha)} ha</span><div class="pills" style="gap:6px;margin-top:4px">${j.estado==='curso'?'<span class="chip amb">En proceso</span>':isLate(j)?`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`:`<span class="chip">${fd(j.fecha)}</span>`}</div></div>${chev}</button>`).join('')||'<div class="card muted">Nada pendiente.</div>'}</div></div></div>`;
 };
 V.job=()=>{
   const p=S.stack[S.stack.length-1].p;const j=S.jobs.find(x=>x.id===p.id);
   const pl=fumPlan();const miss=(pl.falta.find(x=>x.j.id===j.id)||{}).miss||[];
   const faltaDe=pn=>{const m=miss.find(z=>z.p===pn);if(m)return m;if(j.tipo!=='fum'&&j.estado==='pend'){const r=j.rec.find(z=>z.p===pn);const hay=S.stock[pn]||0;if(r&&hay<need(j,r))return {q:need(j,r)-hay,u:r.u};}return null;};
-  const est=j.estado==='curso'?['En curso','amb']:j.estado==='hecho'?['Hecho '+fd(j.hecho),'grn']:['Pendiente','blu'];
+  const est=j.estado==='curso'?['En proceso','amb']:j.estado==='hecho'?['Hecho '+fd(j.hecho),'grn']:['Pendiente','blu'];
   const ok=j.tipo==='fum'&&pl.listas.some(x=>x.j.id===j.id);
   let btn='';
   if(j.estado==='hecho')btn='';
@@ -662,7 +662,7 @@ function render(){
 /* ===================== ACCIONES ===================== */
 function setEstado(j,e){j.estado=e;}
 function startTancada(id){
-  const j=S.jobs.find(x=>x.id===+id);if(j.estado==='pend'){j.estado='curso';markJob(j);}
+  const j=S.jobs.find(x=>x.id===+id);
   S.tan={modo:'lleno',ha:10,fecha:j.ultima||HOY};go('tancada',{id:j.id});
 }
 function askReal(id,fecha){
@@ -702,12 +702,12 @@ const ACT={
  lotepend(){const p=S.stack[S.stack.length-1].p;go('lotepend',{n:p.n,c:p.c});},
  tancada(e){startTancada(e.dataset.id);},
  empezar(e){S.iniFecha=HOY;go('ini',{id:+e.dataset.id});},
- empezar2(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';j.inicio=(S.iniFecha&&S.iniFecha<=HOY)?S.iniFecha:HOY;markJob(j);S.tabT='curso';back();toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j)+' · '+fd(j.inicio));},
+ empezar2(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';j.inicio=(S.iniFecha&&S.iniFecha<=HOY)?S.iniFecha:HOY;markJob(j);S.tabT='pend';back();toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j)+' · '+fd(j.inicio));},
  coment(e){go('coment',{id:+e.dataset.id});},
  csave(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const t=(($('#ctxt')||{}).value||'').trim();if(!t){toast('Escribí el comentario.');return;}const f=(($('#cfec')||{}).value)||HOY;j.coment=(j.coment||[]).concat([{f:f>HOY?HOY:f,t}]);markJob(j);back();toast('Comentario guardado.');},
  tmodo(e){S.tan.modo=e.dataset.v;render();},
  tha(e){S.tan.ha=Math.max(.5,Math.round((S.tan.ha+(+e.dataset.v))*10)/10);render();},
- regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;const fe=(S.tan&&S.tan.fecha&&S.tan.fecha<=HOY)?S.tan.fecha:HOY;j.aplic=Math.min(j.ha,j.aplic+ha);j.tancadas=(j.tancadas||[]).concat([{ha:ha,f:fe}]);j.ultima=fe;if(!j.inicio||fe<j.inicio)j.inicio=fe;markJob(j);
+ regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;const fe=(S.tan&&S.tan.fecha&&S.tan.fecha<=HOY)?S.tan.fecha:HOY;j.aplic=Math.min(j.ha,j.aplic+ha);j.tancadas=(j.tancadas||[]).concat([{ha:ha,f:fe}]);j.ultima=fe;if(!j.inicio||fe<j.inicio)j.inicio=fe;if(j.estado==='pend')j.estado='curso';markJob(j);
    if(j.ha-j.aplic<0.005){toast('Cubriste todo el lote. Cargá lo que usaste de verdad.');askReal(j.id,fe);}
    else{toast('Tancada registrada: '+fmt(ha,2)+' ha. Faltan '+fmt(j.ha-j.aplic,2)+' ha.');render();}},
  terminar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);
