@@ -289,7 +289,7 @@ function nav(t){
   if(t==='tablero')setStack(S.user.rol==='master'?[...base,{n:'tablero',p:{}}]:[{n:'tablero',p:{}}]);
   else setStack([...base,{n:t,p:{}}]);
 }
-const TITLES={inicio:'Inicio',agri:'Agricultura',tablero:'Tablero',fum:'Fumigar',cargar:'Cargar trabajos',lotes:'Lotes',stock:'Stock',falt:'Qué falta',acomprar:'A comprar',prov:'Pedir cotización',pedido:'Pedido',dest:'Elegir proveedores',ingreso:'Ingreso de compra',mail:'Mail del ingeniero',crono:'Cronograma',loted:'Lotes',tancada:'Fumigar',real:'Fumigar',cosecha:'Tablero',job:'Trabajo',lotepend:'Pendientes'};
+const TITLES={ini:'Empezar',coment:'Comentario',inicio:'Inicio',agri:'Agricultura',tablero:'Tablero',fum:'Fumigar',cargar:'Cargar trabajos',lotes:'Lotes',stock:'Stock',falt:'Qué falta',acomprar:'A comprar',prov:'Pedir cotización',pedido:'Pedido',dest:'Elegir proveedores',ingreso:'Ingreso de compra',mail:'Mail del ingeniero',crono:'Cronograma',loted:'Lotes',tancada:'Fumigar',real:'Fumigar',cosecha:'Tablero',job:'Trabajo',lotepend:'Pendientes'};
 const backLabel=()=>{const p=S.stack[S.stack.length-2];if(!p)return 'Inicio';if(p.n==='falt'){return p.p.tipo?'Por trabajo':(S.stack[S.stack.length-3]&&S.stack[S.stack.length-3].n==='agri'?'Agricultura':'Atrás');}return TITLES[p.n]||'Atrás';};
 const backBtn=()=>`<button class="back" data-a="back">← ${esc(backLabel())}</button>`;
 
@@ -436,6 +436,23 @@ V.tancada=()=>{
   <div class="foot"><button class="btn" data-a="regtan" data-id="${j.id}" data-ha="${ha}">Registrar esta tancada</button><button class="btn o sm" data-a="terminar" data-id="${j.id}">Terminar y cargar lo usado</button></div></div>`;
 };
 
+/* ---- Empezar (fecha real de inicio) ---- */
+V.ini=()=>{
+  const p=S.stack[S.stack.length-1].p;const j=S.jobs.find(x=>x.id===p.id);
+  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Empezar ${TNOM[j.tipo].toLowerCase()}</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${fmt(j.ha)} ha</div></div>
+  <div class="body" style="gap:12px"><div><div class="lbl">Fecha de inicio real</div><input class="in" type="date" data-a-in="fecha" data-w="ini" max="${HOY}" value="${S.iniFecha||HOY}"></div>
+  <div class="muted">Si empezaste otro día, poné la fecha en que arrancaste de verdad.</div></div>
+  <div class="foot"><button class="btn" data-a="empezar2" data-id="${j.id}">Empezar</button></div></div>`;
+};
+/* ---- Comentario ---- */
+V.coment=()=>{
+  const p=S.stack[S.stack.length-1].p;const j=S.jobs.find(x=>x.id===p.id);
+  return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">Agregar comentario</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${TNOM[j.tipo]}</div></div>
+  <div class="body" style="gap:12px"><div><div class="lbl">Fecha</div><input class="in" type="date" id="cfec" max="${HOY}" value="${HOY}"></div>
+  <div><div class="lbl">Qué pasó</div><textarea class="in" id="ctxt" rows="4" style="min-height:110px;padding-top:10px" placeholder="Ej: se perdió tiempo por lluvia, se rompió la sembradora"></textarea></div></div>
+  <div class="foot"><button class="btn" data-a="csave" data-id="${j.id}">Guardar comentario</button></div></div>`;
+};
+
 /* ---- Lo usado de verdad ---- */
 V.real=()=>{
   const p=S.stack[S.stack.length-1].p;const j=S.jobs.find(x=>x.id===p.id);
@@ -447,8 +464,8 @@ V.real=()=>{
   ${dev.map(x=>`<div class="card"><b class="sg" style="font-size:18px">${esc(x.r.p)}</b><div class="muted">Previsto ${fmt(x.pl,1)} ${x.r.u}</div><div class="row" style="margin-top:8px;gap:8px"><input class="in" id="rq-${esc(x.r.p)}" data-a-in="real" data-p="${esc(x.r.p)}" inputmode="decimal" value="${fmt(x.v,2).replace('.','')}" style="font-size:22px;font-weight:700"><span style="font-weight:600;width:36px">${x.r.u}</span></div>
    <div style="font-size:13px;margin-top:6px;font-weight:600;color:${Math.abs(x.pc)>5?'#9a2a1c':Math.abs(x.d)<1e-9?'#2f6b3a':'#4b5648'}">${Math.abs(x.d)<1e-9?'Igual a lo previsto':(x.d>0?'+':'−')+fmt(Math.abs(x.d),1)+' '+x.r.u+' ('+(x.d>0?'+':'−')+fmt(Math.abs(x.pc),0)+' %)'}</div></div>`).join('')}
   ${alto.length?`<div class="note a">${alto.map(x=>esc(x.r.p)).join(', ')} se pasó más del 5 %. Si querés, dejá una nota.</div>`:''}
-  <div><div class="lbl">Fecha en que se hizo</div><input class="in" type="date" id="rfecha" data-a-in="fecha" data-w="real" max="${HOY}" value="${S.realFecha||HOY}"></div>
-  <div><div class="lbl">Nota (opcional)</div><input class="in" id="rnota" placeholder="Ej: sobró caldo, se regó de más" value="${esc(S.realNota||'')}"></div></div>
+  <div><div class="lbl">${j.tipo==='fum'?'Fecha en que se hizo':'Fecha de fin real'}</div>${j.inicio?`<div class="muted" style="margin-bottom:4px">Empezó el ${fd(j.inicio)}</div>`:''}<input class="in" type="date" id="rfecha" data-a-in="fecha" data-w="real" ${j.inicio?`min="${j.inicio}" `:''}max="${HOY}" value="${S.realFecha||HOY}"></div>
+  <div><div class="lbl">Comentarios (opcional)</div><input class="in" id="rnota" placeholder="Ej: se perdió tiempo por lluvia, sobró caldo" value="${esc(S.realNota||'')}"></div></div>
   <div class="foot"><button class="btn" data-a="hecho" data-id="${j.id}">Hecho</button></div></div>`;
 };
 
@@ -592,8 +609,9 @@ V.job=()=>{
   const prods=(j.estado==='hecho'&&j.real?j.real.map(x=>({p:x.p,u:x.u,d:x.plan/j.ha,t:x.q,plan:x.plan})):j.rec.map(r=>({p:r.p,u:r.u,d:r.d,t:need(j,r)})));
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${fmt(j.ha)} ha</div></div>
   <div class="body" style="gap:12px"><div class="pills"><span class="chip ${est[1]}">${est[0]}</span>${j.estado!=='hecho'&&isLate(j)?`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`:''}${j.tipo==='fum'&&j.estado==='pend'?(ok?'<span class="chip grn">Insumos listos</span>':'<span class="chip amb">Sin insumos</span>'):''}</div>
-  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div><div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div><div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
+  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div><div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div><div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.inicio?`<div class="tr"><span class="muted">Inicio real</span><b>${fd(j.inicio)}</b></div>`:''}${j.estado==='hecho'&&j.hecho?`<div class="tr"><span class="muted">Fin real</span><b>${fd(j.hecho)}</b></div>`:''}${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
   ${prods.length?`<div class="card"><b class="sg" style="font-size:19px">${j.estado==='hecho'?'Lo que se usó':'Productos'}</b>${prods.map(x=>{const f=j.estado==='hecho'?null:faltaDe(x.p);return `<div class="tr"><div class="col"><b>${esc(x.p)}</b><span class="muted" style="font-size:12px">${fmt(x.d,2)} ${x.u}/ha</span></div><div class="col" style="align-items:flex-end"><b>${fmt(x.t,1)} ${x.u}</b>${j.estado==='hecho'?'':f?`<span class="chip amb">Faltan ${fmt(f.q,1)} ${x.u}</span>`:'<span class="chip grn">Hay stock</span>'}</div></div>`;}).join('')}</div>`:'<div class="card muted">Este trabajo no lleva productos.</div>'}
+  <div class="card"><div class="row"><b class="sg" style="font-size:19px">Comentarios</b><button class="back" data-a="coment" data-id="${j.id}">+ Agregar</button></div>${(j.coment&&j.coment.length)?j.coment.map(c=>`<div class="tr" style="align-items:flex-start"><span class="muted" style="min-width:64px">${fd(c.f)}</span><span style="flex:1;text-align:right">${esc(c.t)}</span></div>`).join(''):'<div class="muted" style="margin-top:6px">Sin comentarios. Anotá lluvias, demoras, roturas.</div>'}</div>
   <button class="item" data-a="lotejob" data-id="${j.id}" style="min-height:52px"><span style="font-weight:600">Ver el lote y su historial</span>${chev}</button></div>
   ${btn?`<div class="foot">${btn}</div>`:''}</div>`;
 };
@@ -655,7 +673,7 @@ function askReal(id,fecha){
 function finalizar(j,realMap,nota,fecha){
   j.real=j.rec.map(r=>({p:r.p,u:r.u,q:realMap?realMap[r.p]:r.d*j.ha,plan:r.d*j.ha}));
   j.real.forEach(x=>{S.stock[x.p]=Math.max(0,(S.stock[x.p]||0)-x.q);});
-  j.estado='hecho';j.hecho=(fecha&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&fecha<=HOY)?fecha:HOY;j.aplic=j.ha;j.nota=nota||'';markJob(j);markStock();
+  j.estado='hecho';j.hecho=(fecha&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&fecha<=HOY)?fecha:HOY;j.aplic=j.ha;j.nota=nota||'';if(nota)j.coment=(j.coment||[]).concat([{f:j.hecho,t:nota}]);if(!j.inicio)j.inicio=j.hecho;markJob(j);markStock();
 }
 const ACT={
  async login(){const u=($('#usr').value||'').trim().toLowerCase();const pin=$('#pin').value;
@@ -683,10 +701,13 @@ const ACT={
  openjob(e){go('job',{id:+e.dataset.id});},
  lotepend(){const p=S.stack[S.stack.length-1].p;go('lotepend',{n:p.n,c:p.c});},
  tancada(e){startTancada(e.dataset.id);},
- empezar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';markJob(j);S.tabT='curso';toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j));},
+ empezar(e){S.iniFecha=HOY;go('ini',{id:+e.dataset.id});},
+ empezar2(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';j.inicio=(S.iniFecha&&S.iniFecha<=HOY)?S.iniFecha:HOY;markJob(j);S.tabT='curso';back();toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j)+' · '+fd(j.inicio));},
+ coment(e){go('coment',{id:+e.dataset.id});},
+ csave(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const t=(($('#ctxt')||{}).value||'').trim();if(!t){toast('Escribí el comentario.');return;}const f=(($('#cfec')||{}).value)||HOY;j.coment=(j.coment||[]).concat([{f:f>HOY?HOY:f,t}]);markJob(j);back();toast('Comentario guardado.');},
  tmodo(e){S.tan.modo=e.dataset.v;render();},
  tha(e){S.tan.ha=Math.max(.5,Math.round((S.tan.ha+(+e.dataset.v))*10)/10);render();},
- regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;const fe=(S.tan&&S.tan.fecha&&S.tan.fecha<=HOY)?S.tan.fecha:HOY;j.aplic=Math.min(j.ha,j.aplic+ha);j.tancadas=(j.tancadas||[]).concat([{ha:ha,f:fe}]);j.ultima=fe;markJob(j);
+ regtan(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const ha=+e.dataset.ha;const fe=(S.tan&&S.tan.fecha&&S.tan.fecha<=HOY)?S.tan.fecha:HOY;j.aplic=Math.min(j.ha,j.aplic+ha);j.tancadas=(j.tancadas||[]).concat([{ha:ha,f:fe}]);j.ultima=fe;if(!j.inicio||fe<j.inicio)j.inicio=fe;markJob(j);
    if(j.ha-j.aplic<0.005){toast('Cubriste todo el lote. Cargá lo que usaste de verdad.');askReal(j.id,fe);}
    else{toast('Tancada registrada: '+fmt(ha,2)+' ha. Faltan '+fmt(j.ha-j.aplic,2)+' ha.');render();}},
  terminar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);
@@ -749,7 +770,7 @@ document.addEventListener('input',ev=>{
   const num=v=>{const x=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isFinite(x)?x:0;};
   if(k==='real'){S.realIn[el.dataset.p]=num(el.value);const id=el.id;render();const n=document.getElementById(id);if(n){n.focus();const l=n.value.length;n.setSelectionRange(l,l);}}
   else if(k==='cos'){S.cos[el.dataset.k]=el.value;const id=el.dataset.k;const pos=el.selectionStart;render();const n=document.querySelector('[data-k="'+id+'"]');if(n){n.focus();n.setSelectionRange(pos,pos);}}
-  else if(k==='fecha'){const w=el.dataset.w;const v=el.value&&el.value<=HOY?el.value:HOY;if(w==='tan')S.tan.fecha=v;else if(w==='real')S.realFecha=v;else if(w==='cos')S.cos.fecha=v;}
+  else if(k==='fecha'){const w=el.dataset.w;const v=el.value&&el.value<=HOY?el.value:HOY;if(w==='tan')S.tan.fecha=v;else if(w==='real')S.realFecha=v;else if(w==='ini')S.iniFecha=v;else if(w==='cos')S.cos.fecha=v;}
   else if(k==='ing'){S.ing[el.dataset.k]=el.value;}
   else if(k==='iq'){S.ing.rows[+el.dataset.i].q=num(el.value);}
   else if(k==='pres'){const r=S.pedido.rows[+el.dataset.i];r.i=+el.value;r.n=Math.max(1,Math.ceil(r.falta/PROD[r.p].pres[r.i][1]-1e-9));render();}
