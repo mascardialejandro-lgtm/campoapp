@@ -222,9 +222,12 @@ async function flush(){
   catch(e){SYNC.err=true;SYNC.msg=String(e.message||e);}
   SYNC.busy=false;render();
 }
+const CORD={NV:0,CC:1,DP:2};
+const natCmp=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true,sensitivity:'base'});
+const sortLotes=ls=>ls.slice().sort((a,b)=>((CORD[a.campo]??9)-(CORD[b.campo]??9))||natCmp(a.n,b.n));
 async function cargarTodo(){
   const d=await apiCall('getAll',{usuario:S.user.usuario,pin:S.user.pin});
-  S.jobs=d.jobs||[];S.stock=Object.assign({},d.stock||{});S.lotes=d.lotes||[];S.crono=d.crono||[];S.compras=d.compras||[];
+  S.jobs=d.jobs||[];S.stock=Object.assign({},d.stock||{});S.lotes=sortLotes(d.lotes||[]);S.crono=d.crono||[];S.compras=d.compras||[];
   ensureAll();Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});
 }
 setInterval(()=>{if(!REAL()||!S.user)return;if(dirtyN()){flush();return;}
@@ -297,6 +300,11 @@ const depNote=j=>{
 const bloqNote=j=>{const b=bloqueo(j);return b?`<div class="note" style="font-size:13px;background:#fbe0dc;color:#9a2a1c"><b>Bloqueado.</b> ${esc(b)}</div>`:'';};
 const bloqBtn=j=>`<button class="btn o" data-a="bloq" data-id="${j.id}" style="border-color:#9a2a1c;color:#9a2a1c">Bloqueado · ver por qué</button>`;
 const progBtn=j=>j.estado==='hecho'?'':`<button class="btn o sm" data-a="progsheet" data-id="${j.id}">${j.prog?'Programado para el '+fdl(j.prog)+' · cambiar':'Programar'}</button>`;
+/* ---- Variedad sembrada (planilla de semillas Gruesa 26) ---- */
+const VARIEDAD={'NV|lote 20-bajo|maíz':'LT 722','NV|lote 10-bajo|maíz':'LT 722','NV|lote 6 bajo|maíz':'Nidera 7921','NV|lote 20-codo|maíz':'Nidera 7921','DP|dp-1|maíz':'EBC 20-130 S','DP|dp-2|maíz':'Nidera 7800',
+ 'NV|lote 12b l|girasol':'LG 50760','NV|lote 15|girasol':'LG 50760','NV|lote 10-alto|girasol':'NS 1113','NV|lote 19 calle|girasol':'NS 1113','NV|lote 9b|girasol':'Nusol 4175','NV|lote 13-bajo|girasol':'Nusol 4175','NV|lote 19 feedlot|girasol':'Nusol 4175',
+ 'NV|lote 11a|sorgo':'Sorgo forrajero Coop. Acevedo','NV|lote 21c|sorgo':'Sorgo forrajero Coop. Acevedo','NV|lote 13-alto|sorgo':'Sac 500 (sudan)'};
+const varOf=j=>{if(!j||j.tipo!=='sie')return '';if(j.var)return j.var;return VARIEDAD[j.campo+'|'+(j.lote||'').toLowerCase()+'|'+(j.cultivo||'').toLowerCase().split(' ')[0]]||'';};
 const camposOk=()=>S.user.campos;
 const myJobs=()=>S.jobs.filter(j=>camposOk().includes(j.campo));
 const lname=j=>j.lote||'Sin lote asignado';
@@ -432,7 +440,7 @@ function jobCard(j){
   }else if(j.estado==='curso')btn=`<button class="btn" data-a="terminar" data-id="${j.id}">Terminar</button>`;
   else btn=`<button class="btn o" data-a="empezar" data-id="${j.id}">Empezar</button>`;
   if(j.estado==='pend'&&bloqueo(j))btn=bloqBtn(j);
-  return `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="pills" style="gap:6px">${chips.join('')}</div><button data-a="lotejob" data-id="${j.id}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:8px"><span class="sg" style="font-size:22px;font-weight:700">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</span><span style="color:#2f6b3a;font-size:13px;font-weight:600;white-space:nowrap">Ver lote ›</span></div><div class="muted" style="font-size:15px">${fmt(j.ha)} ha · ${esc(j.cultivo)}${j.maq?' · '+esc(j.maq):''}${j.tipo!=='fum'?' · '+fd(j.fecha):''}</div></button>${bar}${rec}${restrNote(j)}${bloqNote(j)}${depNote(j)}${btn}${progBtn(j)}</div>`;
+  return `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="pills" style="gap:6px">${chips.join('')}</div><button data-a="lotejob" data-id="${j.id}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:8px"><span class="sg" style="font-size:22px;font-weight:700">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</span><span style="color:#2f6b3a;font-size:13px;font-weight:600;white-space:nowrap">Ver lote ›</span></div><div class="muted" style="font-size:15px">${fmt(j.ha)} ha · ${esc(j.cultivo)}${varOf(j)?' · '+esc(varOf(j)):''}${j.maq?' · '+esc(j.maq):''}${j.tipo!=='fum'?' · '+fd(j.fecha):''}</div></button>${bar}${rec}${restrNote(j)}${bloqNote(j)}${depNote(j)}${btn}${progBtn(j)}</div>`;
 }
 V.tablero=()=>{
   const mine=myJobs();const t=S.tabT;
@@ -523,6 +531,7 @@ V.real=()=>{
    <div style="font-size:13px;margin-top:6px;font-weight:600;color:${Math.abs(x.pc)>5?'#9a2a1c':Math.abs(x.d)<1e-9?'#2f6b3a':'#4b5648'}">${Math.abs(x.d)<1e-9?'Igual a lo previsto':(x.d>0?'+':'−')+fmt(Math.abs(x.d),1)+' '+x.r.u+' ('+(x.d>0?'+':'−')+fmt(Math.abs(x.pc),0)+' %)'}</div></div>`).join('')}
   ${alto.length?`<div class="note a">${alto.map(x=>esc(x.r.p)).join(', ')} se pasó más del 5 %. Si querés, dejá una nota.</div>`:''}
   <div><div class="lbl">${j.tipo==='fum'?'Fecha en que se hizo':'Fecha de fin real'}</div>${j.inicio?`<div class="muted" style="margin-bottom:4px">Empezó el ${fd(j.inicio)}</div>`:''}<input class="in" type="date" id="rfecha" data-a-in="fecha" data-w="real" ${j.inicio?`min="${j.inicio}" `:''}max="${HOY}" value="${S.realFecha||HOY}"></div>
+  ${j.tipo==='sie'?`<div><div class="lbl">Variedad sembrada</div><input class="in" id="rvar" placeholder="Ej: Nidera 7921" value="${esc(varOf(j))}"></div>`:''}
   <div><div class="lbl">Comentarios (opcional)</div><input class="in" id="rnota" placeholder="Ej: se perdió tiempo por lluvia, sobró caldo" value="${esc(S.realNota||'')}"></div></div>
   <div class="foot"><button class="btn" data-a="hecho" data-id="${j.id}">Hecho</button></div></div>`;
 };
@@ -633,7 +642,7 @@ function loteEstado(l){const js=S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo
 function loteUltimo(l){const ev=[...l.hist.map(h=>({f:h.f,t:h.t})),...S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo&&j.estado==='hecho').map(j=>({f:j.hecho,t:TNOM[j.tipo]}))].sort((a,b)=>a.f<b.f?1:-1);return ev[0]?ev[0].t+' '+fd(ev[0].f):'sin historial';}
 V.lotes=()=>{
   const q=S.loteQ.toLowerCase();
-  const ls=S.lotes.filter(l=>camposOk().includes(l.campo)&&(S.loteC==='todos'||l.campo===S.loteC)&&l.n.toLowerCase().includes(q));
+  const ls=sortLotes(S.lotes.filter(l=>camposOk().includes(l.campo)&&(S.loteC==='todos'||l.campo===S.loteC)&&l.n.toLowerCase().includes(q)));
   return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Lotes</h1>${logoBtn()}</div><div class="sub">Historial de cada lote</div>
   <input class="in" id="lq" placeholder="Buscar lote..." value="${esc(S.loteQ)}" style="margin-top:12px;border-radius:14px">
   <div class="pills" style="margin-top:10px;gap:6px">${['todos',...camposOk()].map(c=>`<button class="pill ${S.loteC===c?'on':''}" style="min-height:40px;padding:0 16px;font-size:14px" data-a="lotec" data-v="${c}">${c==='todos'?'Todos':esc(CCORTO[c])}</button>`).join('')}</div></div>
@@ -673,7 +682,7 @@ V.job=()=>{
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${fmt(j.ha)} ha</div></div>
   <div class="body" style="gap:12px"><div class="pills"><span class="chip ${est[1]}">${est[0]}</span>${lateChip(j)}${j.tipo==='fum'&&j.estado==='pend'?(ok?'<span class="chip grn">Insumos listos</span>':'<span class="chip amb">Sin insumos</span>'):''}</div>
   ${restrNote(j)}${bloqNote(j)}${depNote(j)}
-  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div><div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div>${j.prog&&j.estado!=='hecho'?`<div class="tr"><span class="muted">Programado para</span><b>${j.prog.split('-').reverse().join('/')}</b></div>`:''}<div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.inicio?`<div class="tr"><span class="muted">Inicio real</span><b>${fd(j.inicio)}</b></div>`:''}${j.estado==='hecho'&&j.hecho?`<div class="tr"><span class="muted">Fin real</span><b>${fd(j.hecho)}</b></div>`:''}${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
+  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div>${j.tipo==='sie'?`<div class="tr"><span class="muted">Variedad</span><b>${esc(varOf(j)||'Sin cargar')}</b></div>`:''}<div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div>${j.prog&&j.estado!=='hecho'?`<div class="tr"><span class="muted">Programado para</span><b>${j.prog.split('-').reverse().join('/')}</b></div>`:''}<div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.inicio?`<div class="tr"><span class="muted">Inicio real</span><b>${fd(j.inicio)}</b></div>`:''}${j.estado==='hecho'&&j.hecho?`<div class="tr"><span class="muted">Fin real</span><b>${fd(j.hecho)}</b></div>`:''}${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
   ${prods.length?`<div class="card"><b class="sg" style="font-size:19px">${j.estado==='hecho'?'Lo que se usó':'Productos'}</b>${prods.map(x=>{const f=j.estado==='hecho'?null:faltaDe(x.p);return `<div class="tr"><div class="col"><b>${esc(x.p)}</b><span class="muted" style="font-size:12px">${fmt(x.d,2)} ${x.u}/ha</span></div><div class="col" style="align-items:flex-end"><b>${fmt(x.t,1)} ${x.u}</b>${j.estado==='hecho'?'':f?`<span class="chip amb">Faltan ${fmt(f.q,1)} ${x.u}</span>`:'<span class="chip grn">Hay stock</span>'}</div></div>`;}).join('')}</div>`:'<div class="card muted">Este trabajo no lleva productos.</div>'}
   <div class="card"><div class="row"><b class="sg" style="font-size:19px">Comentarios</b><button class="back" data-a="coment" data-id="${j.id}">+ Agregar</button></div>${(j.coment&&j.coment.length)?j.coment.map(c=>`<div class="tr" style="align-items:flex-start"><span class="muted" style="min-width:64px">${fd(c.f)}</span><span style="flex:1;text-align:right">${esc(c.t)}</span></div>`).join(''):'<div class="muted" style="margin-top:6px">Sin comentarios. Anotá lluvias, demoras, roturas.</div>'}</div>
   ${progBtn(j)}<button class="item" data-a="lotejob" data-id="${j.id}" style="min-height:52px"><span style="font-weight:600">Ver el lote y su historial</span>${chev}</button></div>
@@ -682,8 +691,11 @@ V.job=()=>{
 
 /* ---- Cronograma ---- */
 const DIAS=[['2026-11-24','Lun 24'],['2026-11-25','Mar 25'],['2026-11-26','Mié 26 · hoy'],['2026-11-27','Jue 27'],['2026-11-28','Vie 28']];
+const CT=[['todos','Todo'],['fum','Fumigación'],['sie','Siembra'],['fer','Fertilización'],['cos','Cosecha / picado'],['lab','Laboreo']];
+const ctOk=(j,t)=>t==='todos'||(t==='cos'?(j.tipo==='cos'||j.tipo==='pic'):j.tipo===t);
 V.crono=()=>{
-  const mine=myJobs().filter(j=>j.estado!=='hecho');
+  const ct=S.cronoT||'todos';
+  const mine=myJobs().filter(j=>j.estado!=='hecho'&&ctOk(j,ct));
   const wd=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   const lab=(d,i)=>(i===0?'Hoy':i===1?'Mañana':wd[new Date(d+'T12:00:00').getDay()])+' · '+fd(d);
   const chips=j=>{const c=[];if(j.estado==='curso')c.push('<span class="chip amb">En proceso</span>');if(bloqueo(j))c.push('<span class="chip red">Bloqueado</span>');else if(depOf(j)){const e=effD(j);c.push(e>ownD(j)?`<span class="chip amb">No antes del ${fdl(e)}</span>`:'<span class="chip amb">Va después de otro</span>');}if(isLate(j)&&!j.prog)c.push(`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`);return c.join('');};
@@ -698,7 +710,7 @@ V.crono=()=>{
   if(curso.length)h+=blk('En proceso','Ya empezaron y no terminaron.',curso.map(j=>item(j,true)).join(''));
   h+=dias.map((d,i)=>{const es=mine.filter(j=>j.prog===d);const ha=es.reduce((a,j)=>a+j.ha,0);return `<div class="card" style="${i===0?'border:2px solid #2f6b3a':''}"><div class="row"><b class="sg" style="font-size:19px">${lab(d,i)}</b><b style="font-size:13px;color:#2f6b3a">${es.length?fmt(ha)+' ha · '+es.length+' trabajo'+(es.length>1?'s':''):''}</b></div><div class="list" style="gap:8px;margin-top:8px">${es.map(j=>item(j,true)).join('')||'<div class="muted">Nada programado.</div>'}</div></div>`;}).join('');
   h+=blk(`Sin programar (${sin.length})`,'Todo lo pendiente que se podría hacer. Tocá Programar para ponerle día.',sin.map(j=>item(j,true)).join('')||'<div class="muted">No hay nada sin programar.</div>');
-  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cronograma</h1>${logoBtn()}</div><div class="sub">Qué se hace cada día · hoy ${fd(HOY)}</div></div><div class="body" style="gap:10px">${h}</div>${navHtml('crono')}</div>`;
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cronograma</h1>${logoBtn()}</div><div class="sub">Qué se hace cada día · hoy ${fd(HOY)}</div><div class="pills" style="margin-top:10px;gap:6px">${CT.map(([k,n])=>`<button class="pill ${ct===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="cronot" data-v="${k}">${n}</button>`).join('')}</div></div><div class="body" style="gap:10px">${h}</div>${navHtml('crono')}</div>`;
 };
 
 function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['crono','Cronograma'],['lotes','Lotes'],['stock','Stock'],['cargar','Cargar']].map(([k,n])=>`<button class="${on===k?'on':''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>`;}
@@ -706,7 +718,7 @@ function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['crono',
 /* ===================== SHEETS ===================== */
 function sheetHtml(){
   const s=S.sheet;if(!s)return '';let h='';
-  if(s.t==='lote'){const j=S.jobs.find(x=>x.id===s.id);const ls=S.lotes.filter(l=>l.campo===j.campo);h=`<b class="sg" style="font-size:20px">¿A qué lote corresponde?</b><div class="muted">${esc(j.etapa)} · ${esc(j.cultivo)} · ${fmt(j.ha)} ha</div>${ls.map(l=>`<button class="item" data-a="setlote" data-id="${j.id}" data-n="${esc(l.n)}"><span><b>${esc(l.n)}</b> <span class="muted">${fmt(l.ha)} ha · ${esc(l.cult)}</span></span></button>`).join('')}`;}
+  if(s.t==='lote'){const j=S.jobs.find(x=>x.id===s.id);const ls=sortLotes(S.lotes.filter(l=>l.campo===j.campo));h=`<b class="sg" style="font-size:20px">¿A qué lote corresponde?</b><div class="muted">${esc(j.etapa)} · ${esc(j.cultivo)} · ${fmt(j.ha)} ha</div>${ls.map(l=>`<button class="item" data-a="setlote" data-id="${j.id}" data-n="${esc(l.n)}"><span><b>${esc(l.n)}</b> <span class="muted">${fmt(l.ha)} ha · ${esc(l.cult)}</span></span></button>`).join('')}`;}
   if(s.t==='prog'){const j=S.jobs.find(x=>x.id===s.id);const op=S.jobs.filter(x=>x.id!==j.id&&x.campo===j.campo&&x.estado!=='hecho'&&(x.tipo==='fum'||x.tipo==='sie'||x.tipo==='fer')).sort((a,b)=>a.fecha<b.fecha?-1:1);const au=(()=>{const r=restr(j);return r&&r.a&&r.a.estado!=='hecho'?dname(r.a):'ninguno';})();const cur=S.pdv!==undefined?S.pdv:(j.dep===undefined||j.dep===null?'auto':String(j.dep));const pdv=S.pd!==undefined?S.pd:(j.prog||'');
     h=`<b class="sg" style="font-size:20px">Programar</b><div class="muted">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''} · ${fmt(j.ha)} ha</div>
     <div class="lbl">¿Para qué día?</div><div class="pills" style="gap:6px">${[0,1,2,3].map(i=>{const d=dstr(dnum(HOY)+i);return `<button class="pill" style="min-height:40px;padding:0 14px;font-size:14px" data-a="progq" data-d="${d}">${i===0?'Hoy':i===1?'Mañana':fd(d)}</button>`;}).join('')}</div>
@@ -793,6 +805,7 @@ const ACT={
  lotepend(){const p=S.stack[S.stack.length-1].p;go('lotepend',{n:p.n,c:p.c});},
  tancada(e){startTancada(e.dataset.id);},
  gohome(){S.stack=home();render();window.scrollTo(0,0);},
+ cronot(e){S.cronoT=e.dataset.v;render();},
  progsheet(e){S.pd=undefined;S.pdv=undefined;S.sheet={t:'prog',id:+e.dataset.id};render();},
  progq(e){S.pdv=(($('#pdep')||{}).value);S.pd=e.dataset.d;render();},
  progsave(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const d=(($('#pdate')||{}).value||'');const v=(($('#pdep')||{}).value||'auto');if(d&&d<HOY){toast('Elegí hoy o un día que viene.');return;}if(d)j.prog=d;else delete j.prog;if(v==='auto')delete j.dep;else j.dep=+v;markJob(j);S.sheet=null;render();toast(d?'Programado para el '+fdl(d)+'.':'Guardado sin fecha.');},
@@ -810,7 +823,7 @@ const ACT={
  terminar(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);
    if(j.tipo==='pic'||j.tipo==='cos'){S.cos={rinde:'45',hum:'65',ms:'33',largo:'10',dest:'Alimento',donde:'Silobolsa 1',fecha:HOY};go('cosecha',{id:j.id});}
    else askReal(j.id,(S.tan&&S.tan.fecha)||undefined);},
- hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';const fe=S.realFecha||HOY;finalizar(j,S.realIn,nota,fe);
+ hecho(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const nota=($('#rnota')||{}).value||'';const vv=(($('#rvar')||{}).value||'').trim();if(vv)j.var=vv;const fe=S.realFecha||HOY;finalizar(j,S.realIn,nota,fe);
    S.fumTab='hechas';
    const dev=j.real.filter(x=>x.plan&&Math.abs(x.q-x.plan)/x.plan>.05);
    if(j.tipo==='fum'){S.stack=S.user.rol==='master'?[{n:'inicio',p:{}},{n:'agri',p:{}},{n:'fum',p:{}}]:[{n:'tablero',p:{}},{n:'fum',p:{}}];}else{S.tabT='hecho';S.stack=home();}

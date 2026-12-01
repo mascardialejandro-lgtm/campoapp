@@ -1,6 +1,6 @@
 /* Trabajos de campo: guarda la app en el celular para abrirla sin señal.
    Los datos van siempre al servidor (la app los encola si no hay conexión). */
-const V = 'tc-v15';
+const V = 'tc-v16';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon-v2-192.png', 'icon-v2-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
