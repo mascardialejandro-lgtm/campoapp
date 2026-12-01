@@ -274,6 +274,29 @@ function restr(j){
 const restrOn=j=>{const r=restr(j);return r&&(r.esperar||false)?r:null;};
 const lateChip=j=>{if(j.estado==='hecho'||!isLate(j))return '';const r=restrOn(j);return r?`<span class="chip amb">Atrasado ${fd(j.fecha)} · con restricción</span>`:`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`;};
 const restrNote=j=>{const r=restrOn(j);return r?`<div class="note a" style="font-size:13px">${isLate(j)?'<b>Está atrasado, pero hay una restricción de tiempo.</b> ':''}${esc(r.msg)}</div>`:'';};
+/* ---- Programar, dependencias y bloqueos ---- */
+const jobById=id=>S.jobs.find(x=>x.id===id);
+const dname=x=>`${TNOM[x.tipo].toLowerCase()}${x.tipo==='fum'?' ('+(x.etapa||'').toLowerCase()+')':''} ${lname(x)}`;
+const depOf=j=>{if(!j||j.estado==='hecho')return null;if(j.dep!==undefined&&j.dep!==null)return j.dep?(jobById(j.dep)||null):null;const r=restr(j);return r&&r.a&&r.a.estado!=='hecho'?r.a:null;};
+const ownD=j=>{const d=j.prog||j.fecha;return d<HOY?HOY:d;};
+const effD=(j,n=0)=>{let d=ownD(j);const p=depOf(j);if(p&&n<8){const e=effD(p,n+1);if(e>d)d=e;}return d;};
+const bloqueo=j=>{
+  if(!j||j.estado!=='pend')return null;
+  const p=depOf(j);
+  if(p&&p.estado==='curso')return `Todavía no se puede empezar: ${dname(p)} ya empezó y no terminó. Se puede programar, pero no empezar.`;
+  if(j.tipo==='sie'){const o=S.jobs.find(x=>x.id!==j.id&&x.tipo==='sie'&&x.campo===j.campo&&x.estado==='curso'&&(x.maq||'')===(j.maq||''));if(o)return `Todavía no se puede empezar: la sembradora está en ${dname(o)}, que ya empezó y no terminó.`;}
+  return null;
+};
+const depNote=j=>{
+  if(!j||j.estado==='hecho')return '';
+  const p=depOf(j);if(!p)return '';
+  let m=p.estado==='curso'?`Va después de ${dname(p)}, que está en proceso.`:`Va después de ${dname(p)}, que todavía no empezó.`;
+  const e=effD(j);if(e>ownD(j))m+=` Por eso no podría hacerse antes del ${fdl(e)}.`;
+  return `<div class="note a" style="font-size:13px">${esc(m)}</div>`;
+};
+const bloqNote=j=>{const b=bloqueo(j);return b?`<div class="note" style="font-size:13px;background:#fbe0dc;color:#9a2a1c"><b>Bloqueado.</b> ${esc(b)}</div>`:'';};
+const bloqBtn=j=>`<button class="btn o" data-a="bloq" data-id="${j.id}" style="border-color:#9a2a1c;color:#9a2a1c">Bloqueado · ver por qué</button>`;
+const progBtn=j=>j.estado==='hecho'?'':`<button class="btn o sm" data-a="progsheet" data-id="${j.id}">${j.prog?'Programado para el '+fdl(j.prog)+' · cambiar':'Programar'}</button>`;
 const camposOk=()=>S.user.campos;
 const myJobs=()=>S.jobs.filter(j=>camposOk().includes(j.campo));
 const lname=j=>j.lote||'Sin lote asignado';
@@ -400,6 +423,7 @@ function jobCard(j){
   if(j.estado==='curso'){chips.push('<span class="chip amb">En proceso</span>');if(late)chips.push(restrOn(j)?'<span class="chip amb">Atrasado · con restricción</span>':'<span class="chip red">Atrasado</span>');}
   else{if(late)chips.push(restrOn(j)?'<span class="chip amb">Atrasado · con restricción</span>':'<span class="chip red">Atrasado</span>');chips.push('<span class="chip blu">Pendiente</span>');}
   chips.push(`<span class="chip">${j.tipo==='fum'?'Fumigación · '+esc(j.etapa):TNOM[j.tipo]}</span>`);
+  if(j.prog&&j.estado!=='hecho')chips.push(`<span class="chip grn">Programado ${fd(j.prog)}</span>`);
   const rec=j.rec.length&&j.tipo!=='fum'&&j.tipo!=='pic'?`<div class="muted">Receta: ${j.rec.map(r=>esc(r.p.toLowerCase().includes('semilla')||r.p.includes('Maíz')?'semilla':r.p)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')} · sin precios</div>`:'';
   let bar='',btn='';
   if(j.tipo==='fum'){
@@ -407,7 +431,8 @@ function jobCard(j){
     else{const pl=fumPlan();const ok=pl.listas.some(x=>x.j.id===j.id);btn=ok?`<button class="btn o" data-a="tancada" data-id="${j.id}">Empezar</button>`:`<button class="btn o" data-a="faltaTab" style="border-color:#c98a00;color:#7a4f00">Sin insumos · ver qué falta</button>`;}
   }else if(j.estado==='curso')btn=`<button class="btn" data-a="terminar" data-id="${j.id}">Terminar</button>`;
   else btn=`<button class="btn o" data-a="empezar" data-id="${j.id}">Empezar</button>`;
-  return `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="pills" style="gap:6px">${chips.join('')}</div><button data-a="lotejob" data-id="${j.id}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:8px"><span class="sg" style="font-size:22px;font-weight:700">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</span><span style="color:#2f6b3a;font-size:13px;font-weight:600;white-space:nowrap">Ver lote ›</span></div><div class="muted" style="font-size:15px">${fmt(j.ha)} ha · ${esc(j.cultivo)}${j.maq?' · '+esc(j.maq):''}${j.tipo!=='fum'?' · '+fd(j.fecha):''}</div></button>${bar}${rec}${restrNote(j)}${btn}</div>`;
+  if(j.estado==='pend'&&bloqueo(j))btn=bloqBtn(j);
+  return `<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="pills" style="gap:6px">${chips.join('')}</div><button data-a="lotejob" data-id="${j.id}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:8px"><span class="sg" style="font-size:22px;font-weight:700">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</span><span style="color:#2f6b3a;font-size:13px;font-weight:600;white-space:nowrap">Ver lote ›</span></div><div class="muted" style="font-size:15px">${fmt(j.ha)} ha · ${esc(j.cultivo)}${j.maq?' · '+esc(j.maq):''}${j.tipo!=='fum'?' · '+fd(j.fecha):''}</div></button>${bar}${rec}${restrNote(j)}${bloqNote(j)}${depNote(j)}${btn}${progBtn(j)}</div>`;
 }
 V.tablero=()=>{
   const mine=myJobs();const t=S.tabT;
@@ -643,31 +668,37 @@ V.job=()=>{
   if(j.estado==='hecho')btn='';
   else if(j.tipo==='fum'){btn=j.estado==='curso'?`<button class="btn" data-a="tancada" data-id="${j.id}">Tancadas</button>`:ok?`<button class="btn" data-a="tancada" data-id="${j.id}">Empezar a fumigar</button>`:`<button class="btn o" data-a="go" data-n="acomprar">Ver qué comprar</button>`;}
   else btn=j.estado==='curso'?`<button class="btn" data-a="terminar" data-id="${j.id}">Terminar</button>`:`<button class="btn" data-a="empezar" data-id="${j.id}">Empezar</button>`;
+  if(j.estado==='pend'&&bloqueo(j))btn=bloqBtn(j);
   const prods=(j.estado==='hecho'&&j.real?j.real.map(x=>({p:x.p,u:x.u,d:x.plan/j.ha,t:x.q,plan:x.plan})):j.rec.map(r=>({p:r.p,u:r.u,d:r.d,t:need(j,r)})));
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</h1><div class="sub">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${fmt(j.ha)} ha</div></div>
   <div class="body" style="gap:12px"><div class="pills"><span class="chip ${est[1]}">${est[0]}</span>${lateChip(j)}${j.tipo==='fum'&&j.estado==='pend'?(ok?'<span class="chip grn">Insumos listos</span>':'<span class="chip amb">Sin insumos</span>'):''}</div>
-  ${restrNote(j)}
-  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div><div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div><div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.inicio?`<div class="tr"><span class="muted">Inicio real</span><b>${fd(j.inicio)}</b></div>`:''}${j.estado==='hecho'&&j.hecho?`<div class="tr"><span class="muted">Fin real</span><b>${fd(j.hecho)}</b></div>`:''}${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
+  ${restrNote(j)}${bloqNote(j)}${depNote(j)}
+  <div class="card"><div class="tr"><span class="muted">Cultivo</span><b>${esc(j.cultivo)}</b></div><div class="tr"><span class="muted">Fecha prevista</span><b>${j.fecha.split('-').reverse().join('/')}</b></div>${j.prog&&j.estado!=='hecho'?`<div class="tr"><span class="muted">Programado para</span><b>${j.prog.split('-').reverse().join('/')}</b></div>`:''}<div class="tr"><span class="muted">Superficie</span><b>${fmt(j.ha)} ha</b></div>${j.inicio?`<div class="tr"><span class="muted">Inicio real</span><b>${fd(j.inicio)}</b></div>`:''}${j.estado==='hecho'&&j.hecho?`<div class="tr"><span class="muted">Fin real</span><b>${fd(j.hecho)}</b></div>`:''}${j.maq?`<div class="tr"><span class="muted">Máquina</span><b>${esc(j.maq)}</b></div>`:''}${j.tipo==='fum'&&j.estado==='curso'?`<div class="tr"><span class="muted">Aplicado</span><b>${fmt(j.aplic)} de ${fmt(j.ha)} ha</b></div>`:''}</div>
   ${prods.length?`<div class="card"><b class="sg" style="font-size:19px">${j.estado==='hecho'?'Lo que se usó':'Productos'}</b>${prods.map(x=>{const f=j.estado==='hecho'?null:faltaDe(x.p);return `<div class="tr"><div class="col"><b>${esc(x.p)}</b><span class="muted" style="font-size:12px">${fmt(x.d,2)} ${x.u}/ha</span></div><div class="col" style="align-items:flex-end"><b>${fmt(x.t,1)} ${x.u}</b>${j.estado==='hecho'?'':f?`<span class="chip amb">Faltan ${fmt(f.q,1)} ${x.u}</span>`:'<span class="chip grn">Hay stock</span>'}</div></div>`;}).join('')}</div>`:'<div class="card muted">Este trabajo no lleva productos.</div>'}
   <div class="card"><div class="row"><b class="sg" style="font-size:19px">Comentarios</b><button class="back" data-a="coment" data-id="${j.id}">+ Agregar</button></div>${(j.coment&&j.coment.length)?j.coment.map(c=>`<div class="tr" style="align-items:flex-start"><span class="muted" style="min-width:64px">${fd(c.f)}</span><span style="flex:1;text-align:right">${esc(c.t)}</span></div>`).join(''):'<div class="muted" style="margin-top:6px">Sin comentarios. Anotá lluvias, demoras, roturas.</div>'}</div>
-  <button class="item" data-a="lotejob" data-id="${j.id}" style="min-height:52px"><span style="font-weight:600">Ver el lote y su historial</span>${chev}</button></div>
+  ${progBtn(j)}<button class="item" data-a="lotejob" data-id="${j.id}" style="min-height:52px"><span style="font-weight:600">Ver el lote y su historial</span>${chev}</button></div>
   ${btn?`<div class="foot">${btn}</div>`:''}</div>`;
 };
 
 /* ---- Cronograma ---- */
 const DIAS=[['2026-11-24','Lun 24'],['2026-11-25','Mar 25'],['2026-11-26','Mié 26 · hoy'],['2026-11-27','Jue 27'],['2026-11-28','Vie 28']];
 V.crono=()=>{
-  const m=S.cronoM;const over=[];
-  const cards=DIAS.map(([d,l])=>{
-    const es=S.crono.filter(e=>e.d===d&&(m==='todas'||e.m===m));
-    const mach=['pulv','semb'].filter(k=>m==='todas'||m===k);
-    const tots=mach.map(k=>({k,t:S.crono.filter(e=>e.d===d&&e.m===k).reduce((a,e)=>a+e.ha,0)}));
-    const bad=tots.some(x=>x.t>CAP[x.k]);if(bad)over.push(l.split(' ·')[0]);
-    const hoy=d===HOY;
-    return `<div class="card" style="${hoy?'border:2px solid #2f6b3a':''}"><div class="row"><b class="sg" style="font-size:19px">${l.replace(' · hoy',' · <span style="font-weight:500">hoy</span>')}</b><b style="font-size:13px;color:${bad?'#9a2a1c':'#2f6b3a'}">${tots.filter(x=>x.t>0||m!=='todas').map(x=>(m==='todas'?(x.k==='pulv'?'Pulv. ':'Semb. '):'')+fmt(x.t)+' / '+CAP[x.k]+' ha').join(' · ')}</b></div>
-    <div class="list" style="gap:6px;margin-top:8px">${es.map(e=>`<button data-a="mover" data-id="${e.id}" style="text-align:left;border:0;border-radius:10px;padding:9px 12px;background:${(S.crono.filter(z=>z.d===d&&z.m===e.m).reduce((a,z)=>a+z.ha,0)>CAP[e.m])?'#fbefd2':'#e3efe5'};cursor:pointer"><b style="font-size:14px">${esc(e.t)}</b><div class="muted" style="font-size:12px">${e.m==='pulv'?'Pulv.':'Semb.'} · ${fmt(e.ha)} ha</div></button>`).join('')||'<div class="muted">Sin trabajos.</div>'}</div></div>`;}).join('');
-  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cronograma</h1>${logoBtn()}</div><div class="sub">Semana del 24 al 28 de noviembre</div><div class="pills" style="margin-top:10px;gap:6px">${[['pulv','Pulverizadora'],['semb','Sembradora'],['todas','Todas']].map(([k,n])=>`<button class="pill ${m===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="cronom" data-v="${k}">${n}</button>`).join('')}</div></div>
-  <div class="body" style="gap:10px">${cards}${over.length?`<div class="note a">${over.join(' y ')} se pasa${over.length>1?'n':''} de la capacidad. Tocá un trabajo para moverlo a otro día.</div>`:'<div class="note g">Todos los días entran en la capacidad de la máquina.</div>'}</div>${navHtml('crono')}</div>`;
+  const mine=myJobs().filter(j=>j.estado!=='hecho');
+  const wd=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const lab=(d,i)=>(i===0?'Hoy':i===1?'Mañana':wd[new Date(d+'T12:00:00').getDay()])+' · '+fd(d);
+  const chips=j=>{const c=[];if(j.estado==='curso')c.push('<span class="chip amb">En proceso</span>');if(bloqueo(j))c.push('<span class="chip red">Bloqueado</span>');else if(depOf(j)){const e=effD(j);c.push(e>ownD(j)?`<span class="chip amb">No antes del ${fdl(e)}</span>`:'<span class="chip amb">Va después de otro</span>');}if(isLate(j)&&!j.prog)c.push(`<span class="chip red">Atrasado ${fd(j.fecha)}</span>`);return c.join('');};
+  const item=(j,pb)=>`<div class="item" style="display:block;min-height:0"><button data-a="openjob" data-id="${j.id}" style="all:unset;cursor:pointer;display:block;width:100%"><div class="row"><div class="col"><b style="font-size:16px">${esc(CCORTO[j.campo])} · ${esc(lname(j))}</b><span class="muted">${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''} · ${esc(j.cultivo)}</span></div><b>${fmt(j.ha)} ha</b></div><div class="pills" style="gap:6px;margin-top:6px">${chips(j)}</div></button>${pb?`<button class="btn o sm" data-a="progsheet" data-id="${j.id}" style="margin-top:8px">${j.prog?'Cambiar fecha':'Programar'}</button>`:''}</div>`;
+  const dias=[0,1,2,3,4,5,6].map(i=>dstr(dnum(HOY)+i));
+  const venc=mine.filter(j=>j.prog&&j.prog<HOY);
+  const curso=mine.filter(j=>j.estado==='curso'&&!j.prog);
+  const sin=mine.filter(j=>!j.prog&&j.estado!=='curso').sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.id-b.id);
+  const blk=(t,sub,body)=>`<div class="card"><b class="sg" style="font-size:19px">${t}</b>${sub?`<div class="muted" style="font-size:13px">${sub}</div>`:''}<div class="list" style="gap:8px;margin-top:8px">${body}</div></div>`;
+  let h='';
+  if(venc.length)h+=blk('Programados que quedaron atrás',`${venc.length} trabajo${venc.length>1?'s':''}: pasó la fecha y no se hicieron. Pasalos a otro día.`,venc.map(j=>item(j,true)).join(''));
+  if(curso.length)h+=blk('En proceso','Ya empezaron y no terminaron.',curso.map(j=>item(j,true)).join(''));
+  h+=dias.map((d,i)=>{const es=mine.filter(j=>j.prog===d);const ha=es.reduce((a,j)=>a+j.ha,0);return `<div class="card" style="${i===0?'border:2px solid #2f6b3a':''}"><div class="row"><b class="sg" style="font-size:19px">${lab(d,i)}</b><b style="font-size:13px;color:#2f6b3a">${es.length?fmt(ha)+' ha · '+es.length+' trabajo'+(es.length>1?'s':''):''}</b></div><div class="list" style="gap:8px;margin-top:8px">${es.map(j=>item(j,true)).join('')||'<div class="muted">Nada programado.</div>'}</div></div>`;}).join('');
+  h+=blk(`Sin programar (${sin.length})`,'Todo lo pendiente que se podría hacer. Tocá Programar para ponerle día.',sin.map(j=>item(j,true)).join('')||'<div class="muted">No hay nada sin programar.</div>');
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Cronograma</h1>${logoBtn()}</div><div class="sub">Qué se hace cada día · hoy ${fd(HOY)}</div></div><div class="body" style="gap:10px">${h}</div>${navHtml('crono')}</div>`;
 };
 
 function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['crono','Cronograma'],['lotes','Lotes'],['stock','Stock'],['cargar','Cargar']].map(([k,n])=>`<button class="${on===k?'on':''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>`;}
@@ -676,11 +707,18 @@ function navHtml(on){return `<div class="nav">${[['tablero','Tablero'],['crono',
 function sheetHtml(){
   const s=S.sheet;if(!s)return '';let h='';
   if(s.t==='lote'){const j=S.jobs.find(x=>x.id===s.id);const ls=S.lotes.filter(l=>l.campo===j.campo);h=`<b class="sg" style="font-size:20px">¿A qué lote corresponde?</b><div class="muted">${esc(j.etapa)} · ${esc(j.cultivo)} · ${fmt(j.ha)} ha</div>${ls.map(l=>`<button class="item" data-a="setlote" data-id="${j.id}" data-n="${esc(l.n)}"><span><b>${esc(l.n)}</b> <span class="muted">${fmt(l.ha)} ha · ${esc(l.cult)}</span></span></button>`).join('')}`;}
+  if(s.t==='prog'){const j=S.jobs.find(x=>x.id===s.id);const op=S.jobs.filter(x=>x.id!==j.id&&x.campo===j.campo&&x.estado!=='hecho'&&(x.tipo==='fum'||x.tipo==='sie'||x.tipo==='fer')).sort((a,b)=>a.fecha<b.fecha?-1:1);const au=(()=>{const r=restr(j);return r&&r.a&&r.a.estado!=='hecho'?dname(r.a):'ninguno';})();const cur=S.pdv!==undefined?S.pdv:(j.dep===undefined||j.dep===null?'auto':String(j.dep));const pdv=S.pd!==undefined?S.pd:(j.prog||'');
+    h=`<b class="sg" style="font-size:20px">Programar</b><div class="muted">${esc(CCORTO[j.campo])} · ${esc(lname(j))} · ${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''} · ${fmt(j.ha)} ha</div>
+    <div class="lbl">¿Para qué día?</div><div class="pills" style="gap:6px">${[0,1,2,3].map(i=>{const d=dstr(dnum(HOY)+i);return `<button class="pill" style="min-height:40px;padding:0 14px;font-size:14px" data-a="progq" data-d="${d}">${i===0?'Hoy':i===1?'Mañana':fd(d)}</button>`;}).join('')}</div>
+    <input class="in" type="date" id="pdate" min="${HOY}" value="${pdv}">
+    <div class="lbl">Va después de</div><select class="in" id="pdep"><option value="auto"${cur==='auto'?' selected':''}>Automático (${esc(au)})</option><option value="0"${cur==='0'?' selected':''}>Ninguno</option>${op.map(x=>`<option value="${x.id}"${cur===String(x.id)?' selected':''}>${esc(dname(x))} · ${fd(x.fecha)}</option>`).join('')}</select>
+    <div class="muted" style="font-size:12px">Si el otro trabajo se atrasa, este avisa que no se puede hacer antes. Si el otro ya empezó y no terminó, este no se puede empezar.</div>
+    <button class="btn" data-a="progsave" data-id="${j.id}">Guardar</button>${j.prog?`<button class="btn o sm" data-a="progclear" data-id="${j.id}">Sacar la fecha</button>`:''}`;}
   if(s.t==='prov'){const ps=PROVS.filter(p=>p.c.includes(s.c)&&!S.provPorCat[s.c].includes(p.id));h=`<b class="sg" style="font-size:20px">Agregar proveedor</b><div class="muted">Solo los que atienden ${CNOM[s.c].toLowerCase()}.</div>${ps.map(p=>`<button class="item" data-a="addprov2" data-c="${s.c}" data-id="${p.id}"><b>${esc(p.n)}</b></button>`).join('')||'<div class="card muted">Ya están todos.</div>'}`;}
   if(s.t==='wsp'){const O=S.pedido;const txt=encodeURIComponent(pedidoTxt());h=`<b class="sg" style="font-size:20px">Mandar por WhatsApp</b><div class="note g" style="white-space:pre-wrap;font-size:13px">${esc(pedidoTxt())}</div>${O.sel.map(id=>`<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${txt}" data-a="wspok">${esc(PROVS.find(p=>p.id===id).n)} · abrir WhatsApp</a>`).join('')}<div class="muted">Se abre WhatsApp con el mensaje armado; elegís el contacto de cada proveedor.</div>`;}
   if(s.t==='mover'){const e=S.crono.find(x=>x.id===s.id);h=`<b class="sg" style="font-size:20px">Mover trabajo</b><div class="muted">${esc(e.t)} · ${fmt(e.ha)} ha</div>${DIAS.map(([d,l])=>`<button class="item" data-a="mover2" data-id="${e.id}" data-d="${d}" style="min-height:52px"><b>${l.replace(' · hoy',' (hoy)')}</b>${e.d===d?'<span class="chip grn">Actual</span>':''}</button>`).join('')}`;}
   if(s.t==='iprod'){const ps=Object.keys(PROD);h=`<b class="sg" style="font-size:20px">Agregar producto</b>${ps.map(p=>`<button class="item" data-a="iadd2" data-p="${esc(p)}" style="min-height:48px"><b>${esc(p)}</b><span class="muted">${PROD[p].u}</span></button>`).join('')}`;}
-  return `<div class="sheet-bg" data-a="closesheet"><div class="sheet" onclick="event.stopPropagation()">${h}<button class="btn o sm" data-a="closesheet" style="margin-top:6px">Cerrar</button></div></div>`;
+  return `<div class="sheet-bg" data-a="closesheet"><div class="sheet">${h}<button class="btn o sm" data-a="closesheet" style="margin-top:6px">Cerrar</button></div></div>`;
 }
 
 /* ===================== RENDER ===================== */
@@ -714,7 +752,7 @@ function render(){
 
 /* ===================== ACCIONES ===================== */
 function setEstado(j,e){j.estado=e;}
-function startTancada(id){
+function startTancada(id){{const j0=S.jobs.find(x=>x.id===+id);if(j0&&bloqueo(j0)){toast(bloqueo(j0));return;}}
   const j=S.jobs.find(x=>x.id===+id);
   S.tan={modo:'lleno',ha:10,fecha:j.ultima||HOY};go('tancada',{id:j.id});
 }
@@ -755,8 +793,13 @@ const ACT={
  lotepend(){const p=S.stack[S.stack.length-1].p;go('lotepend',{n:p.n,c:p.c});},
  tancada(e){startTancada(e.dataset.id);},
  gohome(){S.stack=home();render();window.scrollTo(0,0);},
- empezar(e){S.iniFecha=HOY;go('ini',{id:+e.dataset.id});},
- empezar2(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);j.estado='curso';j.inicio=(S.iniFecha&&S.iniFecha<=HOY)?S.iniFecha:HOY;markJob(j);S.tabT='pend';back();toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j)+' · '+fd(j.inicio));},
+ progsheet(e){S.pd=undefined;S.pdv=undefined;S.sheet={t:'prog',id:+e.dataset.id};render();},
+ progq(e){S.pdv=(($('#pdep')||{}).value);S.pd=e.dataset.d;render();},
+ progsave(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const d=(($('#pdate')||{}).value||'');const v=(($('#pdep')||{}).value||'auto');if(d&&d<HOY){toast('Elegí hoy o un día que viene.');return;}if(d)j.prog=d;else delete j.prog;if(v==='auto')delete j.dep;else j.dep=+v;markJob(j);S.sheet=null;render();toast(d?'Programado para el '+fdl(d)+'.':'Guardado sin fecha.');},
+ progclear(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);delete j.prog;markJob(j);S.sheet=null;render();toast('Se sacó la fecha.');},
+ bloq(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);toast(bloqueo(j)||'Ya se puede empezar.');},
+ empezar(e){const j0=S.jobs.find(x=>x.id===+e.dataset.id);if(bloqueo(j0)){toast(bloqueo(j0));return;}S.iniFecha=HOY;go('ini',{id:+e.dataset.id});},
+ empezar2(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);if(bloqueo(j)){toast(bloqueo(j));return;}j.estado='curso';j.inicio=(S.iniFecha&&S.iniFecha<=HOY)?S.iniFecha:HOY;markJob(j);S.tabT='pend';back();toast('Empezaste: '+TNOM[j.tipo]+' · '+lname(j)+' · '+fd(j.inicio));},
  coment(e){go('coment',{id:+e.dataset.id});},
  csave(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);const t=(($('#ctxt')||{}).value||'').trim();if(!t){toast('Escribí el comentario.');return;}const f=(($('#cfec')||{}).value)||HOY;j.coment=(j.coment||[]).concat([{f:f>HOY?HOY:f,t}]);markJob(j);back();toast('Comentario guardado.');},
  tmodo(e){S.tan.modo=e.dataset.v;render();},
