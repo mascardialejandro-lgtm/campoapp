@@ -240,7 +240,7 @@ let S={};
 function freshState(){
   return {user:null,stack:[],jobs:seedJobs(),stock:seedStock(),lotes:seedLotes(),compras:[],
     fumTab:'falta',pedido:null,provSel:{},provPorCat:{fito:['bra','baya','agro'],sem:['target','sur'],fert:['agro','bra'],bol:[]},
-    mailOn:true,lotesAsign:false,crono:JSON.parse(JSON.stringify(crono)),sheet:null,toast:null,loteQ:'',loteC:'todos',stockC:'fito',cronoM:'pulv',
+    mailOn:true,lotesAsign:false,crono:JSON.parse(JSON.stringify(crono)),sheet:null,toast:null,loteQ:'',loteC:'todos',stockC:'fito',stockQ:'',cronoM:'pulv',
     tabT:'pend',trabCampo:'todos'};
 }
 const USERS={alejandro:{n:'Alejandro',rol:'master',campos:['NV','CC','DP']},daniel:{n:'Daniel',rol:'operativo',campos:['NV','CC']}};
@@ -629,11 +629,11 @@ V.stock=()=>{
   const all=Object.keys(PROD).map(p=>{const hay=S.stock[p]||0,res=n[p]?n[p].nec:0,disp=hay-res;return {p,hay,res,disp,u:PROD[p].u,cat:PROD[p].cat};});
   const falt=r=>r.disp<-1e-9;
   const nFalt=k=>all.filter(r=>r.cat===k&&falt(r)).length;
-  const rows=all.filter(r=>r.cat===c).sort((a,b)=>(falt(b)-falt(a))||0);
-  const faltRows=rows.filter(falt);
+  const sq=(S.stockQ||'').trim().toLowerCase();const rows=(sq?all.filter(r=>r.p.toLowerCase().includes(sq)):all.filter(r=>r.cat===c&&(r.hay>1e-9||r.res>1e-9))).sort((a,b)=>(falt(b)-falt(a))||0);
+  const faltRows=sq?[]:rows.filter(falt);
   const d=x=>fmt(x,Math.abs(x)<10&&x%1?1:0);
-  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Stock</h1>${logoBtn()}</div><div class="sub">Lo que hay, lo reservado y lo disponible</div><div class="pills" style="margin-top:12px;gap:6px">${CATS_ARR.map(k=>`<button class="pill ${c===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="stockc" data-v="${k}">${CATCH[k]}${nFalt(k)?` <span class="chip amb" style="margin-left:4px;padding:2px 8px">${nFalt(k)}</span>`:''}</button>`).join('')}</div></div>
-  <div class="body" style="gap:10px">${faltRows.length?`<div class="card" style="border:2px solid #e7c26a;background:#fff8e6"><b class="sg" style="font-size:19px">Faltantes de ${CATCH[c].toLowerCase()}</b><div class="muted" style="margin:2px 0 6px">Lo que falta para hacer los trabajos pendientes</div>${faltRows.map(r=>`<div class="tr"><span>${esc(r.p)}</span><b>${d(-r.disp)} ${r.u}</b></div>`).join('')}<button class="btn" data-a="go" data-n="acomprar" style="margin-top:10px;min-height:48px">Ver qué comprar</button></div>`:`<div class="note g">No falta nada de ${CATCH[c].toLowerCase()} para los trabajos pendientes.</div>`}${rows.map(r=>`<div class="card"><div class="row"><b style="font-size:18px">${esc(r.p)}</b><b class="sg" style="font-size:24px">${d(r.disp)} ${r.u}</b></div><div class="row" style="margin-top:4px"><span class="muted">Hay ${d(r.hay)} ${r.u} · reservado ${d(r.res)} ${r.u}</span>${r.disp<-1e-9?`<span class="chip amb">Falta ${d(-r.disp)} ${r.u}</span>`:`<span class="chip grn">OK</span>`}</div></div>`).join('')}
+  return `<div class="scr"><div class="top" style="padding-top:26px"><div class="row"><h1>Stock</h1>${logoBtn()}</div><div class="sub">Lo que hay, lo reservado y lo disponible</div><input class="in" id="sq" placeholder="Buscar producto (aparece aunque esté en 0)..." value="${esc(S.stockQ||'')}" style="margin-top:12px;border-radius:14px"><div class="pills" style="margin-top:10px;gap:6px">${CATS_ARR.map(k=>`<button class="pill ${c===k?'on':''}" style="min-height:40px;padding:0 14px;font-size:14px" data-a="stockc" data-v="${k}">${CATCH[k]}${nFalt(k)?` <span class="chip amb" style="margin-left:4px;padding:2px 8px">${nFalt(k)}</span>`:''}</button>`).join('')}</div></div>
+  <div class="body" style="gap:10px">${faltRows.length?`<div class="card" style="border:2px solid #e7c26a;background:#fff8e6"><b class="sg" style="font-size:19px">Faltantes de ${CATCH[c].toLowerCase()}</b><div class="muted" style="margin:2px 0 6px">Lo que falta para hacer los trabajos pendientes</div>${faltRows.map(r=>`<div class="tr"><span>${esc(r.p)}</span><b>${d(-r.disp)} ${r.u}</b></div>`).join('')}<button class="btn" data-a="go" data-n="acomprar" style="margin-top:10px;min-height:48px">Ver qué comprar</button></div>`:sq?'':`<div class="note g">No falta nada de ${CATCH[c].toLowerCase()} para los trabajos pendientes.</div>`}${!rows.length?`<div class="note g">${sq?'No hay productos con ese nombre.':'No hay '+CATCH[c].toLowerCase()+' con stock.'} Usá el buscador para ver uno en 0.</div>`:''}${rows.map(r=>`<div class="card"><div class="row"><b style="font-size:18px">${esc(r.p)}${sq?` <span class="chip">${CATCH[r.cat]}</span>`:''}</b><b class="sg" style="font-size:24px">${d(r.disp)} ${r.u}</b></div><div class="row" style="margin-top:4px"><span class="muted">Hay ${d(r.hay)} ${r.u} · reservado ${d(r.res)} ${r.u}</span>${r.disp<-1e-9?`<span class="chip amb">Falta ${d(-r.disp)} ${r.u}</span>`:`<span class="chip grn">OK</span>`}</div></div>`).join('')}
   <div class="note g">Reservado = lo que piden las aplicaciones pendientes. Si el disponible es negativo, esas aplicaciones quedan “Sin insumos”.</div></div>${navHtml('stock')}</div>`;
 };
 
@@ -876,6 +876,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{
   const el=ev.target;
   if(el.id==='lq'){S.loteQ=el.value;render();return;}
+  if(el.id==='sq'){S.stockQ=el.value;const pos=el.selectionStart;render();const n=document.getElementById('sq');if(n){n.focus();n.setSelectionRange(pos,pos);}return;}
   const k=el.dataset.aIn;if(!k)return;
   const num=v=>{const x=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isFinite(x)?x:0;};
   if(k==='real'){S.realIn[el.dataset.p]=num(el.value);const id=el.id;render();const n=document.getElementById(id);if(n){n.focus();const l=n.value.length;n.setSelectionRange(l,l);}}
@@ -888,6 +889,6 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.aIn==='ing'&&el.dataset.k==='prov'){S.ing.prov=el.value;}if(el.dataset.aIn==='pres'){/* handled on input */}});
 
 S=freshState();S.ing=newIng();S.agriTab='est';
-if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
 </script></body></html>
