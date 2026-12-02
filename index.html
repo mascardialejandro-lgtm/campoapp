@@ -650,16 +650,19 @@ V.lotes=()=>{
 };
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function fechaH(f){const p=f.split('-');return p[2]==='01'&&f<'2025-02-18'?MESES[+p[1]-1]+' '+p[0]:p.reverse().join('/');}
+const campOf=f=>{const y=+f.slice(0,4),m=+f.slice(5,7);const a=m>=7?y:y-1;return String(a).slice(2)+'/'+String(a+1).slice(2);};
 V.loted=()=>{
   const p=S.stack[S.stack.length-1].p;const l=S.lotes.find(x=>x.n===p.n&&x.campo===p.c);
   const js=S.jobs.filter(j=>j.lote===l.n&&j.campo===l.campo);
   const pend=js.filter(j=>j.estado!=='hecho').sort((a,b)=>a.fecha<b.fecha?-1:1);
-  const hechos=[...l.hist.map(h=>({f:h.f,t:h.t,d:h.d})),...js.filter(j=>j.estado==='hecho').map(j=>({f:j.hecho,t:TNOM[j.tipo]+(j.tipo==='fum'?' '+j.etapa.toLowerCase():''),d:(j.rec.length?j.rec.map(r=>r.p+' '+fmt(r.d,2)+' '+r.u).join(' + ')+' · ':'')+fmt(j.ha)+' ha'}))].sort((a,b)=>a.f<b.f?1:-1);
+  const hechos=[...l.hist.map(h=>({f:h.f,t:h.t,d:h.d})),...js.filter(j=>j.estado==='hecho').map(j=>({f:j.hecho,t:TNOM[j.tipo]+(j.tipo==='fum'?' '+j.etapa.toLowerCase():''),d:(j.rec.length?j.rec.map(r=>r.p+' '+fmt(r.d,2)+' '+r.u).join(' + ')+' · ':'')+fmt(j.ha)+' ha'+(j.cosecha&&j.cosecha.rinde?' · rinde '+fmt(+j.cosecha.rinde,1)+' tn/ha':'')}))].sort((a,b)=>a.f<b.f?1:-1);
+  const camps=[...new Set(hechos.map(h=>campOf(h.f)))].sort().reverse();const cs=S.campSel&&camps.includes(S.campSel)?S.campSel:'todas';
+  const hf=cs==='todas'?hechos:hechos.filter(h=>campOf(h.f)===cs);
   return `<div class="scr"><div class="top">${backBtn()}<h1 style="margin-top:4px">${esc(l.n)}</h1><div class="sub">${fmt(l.ha)} ha · ${esc(CCORTO[l.campo])} · ${esc(l.cult)}</div></div>
-  <div class="body" style="gap:12px"><div class="row" style="gap:10px;align-items:stretch">${[['Trabajos hechos',hechos.length,''],['Pendientes',pend.length,'lotepend'],['Campaña','26/27','']].map(([a,b,k])=>k&&b?`<button class="card" data-a="lotepend" style="flex:1;padding:12px;text-align:left;cursor:pointer;border:2px solid #c98a00;background:#fffaf0"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b> <span style="color:#7a4f00;font-size:12px;font-weight:700">Ver ›</span></button>`:`<div class="card" style="flex:1;padding:12px"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b></div>`).join('')}</div>
+  <div class="body" style="gap:12px"><div class="row" style="gap:10px;align-items:stretch">${[['Trabajos hechos',hf.length,''],['Pendientes',pend.length,'lotepend'],['Campaña',cs==='todas'?'Todas':cs,'']].map(([a,b,k])=>k&&b?`<button class="card" data-a="lotepend" style="flex:1;padding:12px;text-align:left;cursor:pointer;border:2px solid #c98a00;background:#fffaf0"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b> <span style="color:#7a4f00;font-size:12px;font-weight:700">Ver ›</span></button>`:`<div class="card" style="flex:1;padding:12px"><div class="muted" style="font-size:12px">${a}</div><b class="sg" style="font-size:26px">${b}</b></div>`).join('')}</div>
   ${pend.length?`<div class="row" style="margin-top:4px"><b class="sg" style="font-size:19px">Pendiente</b><button class="back" data-a="lotepend">Ver los ${pend.length} ›</button></div><div class="list" style="gap:8px">${pend.map(j=>`<button class="item" data-a="openjob" data-id="${j.id}" style="min-height:58px;padding:10px 14px;background:#fffaf0;border-color:#ecd9a8"><div class="col"><b>${TNOM[j.tipo]}${j.tipo==='fum'?' · '+esc(j.etapa):''}</b><span class="muted">${fmt(j.ha)} ha · ${j.estado==='curso'?'En proceso':'antes del '+fd(j.fecha)}</span></div>${chev}</button>`).join('')}</div>`:'<div class="note g">No tiene trabajos pendientes. ✓</div>'}
-  <b class="sg" style="font-size:19px;margin-top:10px">Qué se le hizo</b><div class="muted" style="margin-top:-6px">De lo más reciente a lo más viejo</div><div class="list" style="gap:14px;margin-top:4px">
-  ${hechos.map(h=>`<div class="tl"><span class="dot"></span><div class="muted" style="font-size:12px">${fechaH(h.f)}</div><b class="sg" style="font-size:17px">${esc(h.t)}</b><div class="muted">${esc(h.d)}</div></div>`).join('')||'<div class="muted">Todavía no tiene trabajos hechos.</div>'}</div></div>${navHtml('lotes')}</div>`;
+  <b class="sg" style="font-size:19px;margin-top:10px">Qué se le hizo</b><div class="pills" style="gap:6px;margin-top:2px">${['todas',...camps].map(c=>`<button class="pill ${cs===c?'on':''}" style="min-height:36px;padding:0 14px;font-size:14px" data-a="campsel" data-v="${c}">${c==='todas'?'Todas':'Campaña '+c}</button>`).join('')}</div><div class="muted" style="margin-top:-6px">De lo más reciente a lo más viejo</div><div class="list" style="gap:14px;margin-top:4px">
+  ${hf.map(h=>`<div class="tl"><span class="dot"></span><div class="muted" style="font-size:12px">${fechaH(h.f)}</div><b class="sg" style="font-size:17px">${esc(h.t)}</b><div class="muted">${esc(h.d)}</div></div>`).join('')||'<div class="muted">Todavía no tiene trabajos hechos.</div>'}</div></div>${navHtml('lotes')}</div>`;
 };
 V.lotepend=()=>{
   const p=S.stack[S.stack.length-1].p;
@@ -856,6 +859,7 @@ const ACT={
    toast(`Ingreso guardado (${n} producto${n>1?'s':''}). ${after>before?(after-before)+' fumigación(es) pasaron a Para realizar.':'Stock actualizado.'}`);},
  stockc(e){S.stockC=e.dataset.v;render();},
  lotec(e){S.loteC=e.dataset.v;render();},
+ campsel(e){S.campSel=e.dataset.v;render();},
  lote(e){go('loted',{n:e.dataset.n,c:e.dataset.c});},
  lotejob(e){const j=S.jobs.find(x=>x.id===+e.dataset.id);if(!j.lote){toast('Este trabajo todavía no tiene lote asignado. Se confirma en Cargar.');return;}
    if(!S.lotes.find(l=>l.n===j.lote&&l.campo===j.campo)){const nl={n:j.lote,campo:j.campo,ha:j.ha,cult:j.cultivo,hist:[]};S.lotes.push(nl);markLote(nl);}
