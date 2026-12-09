@@ -94,7 +94,7 @@ const PROD={
  'Heat':{u:'kg',cat:'fito',pres:[['Caja 1 kg',1]]},
  'Ac. met. sil.':{u:'L',cat:'fito',pres:[['Bidón 20 L',20]]},
  'Semilla de soja':{u:'kg',cat:'sem',pres:[['Bolsa 40 kg',40]]},
- 'Maíz Viptera CL':{u:'bolsas',cat:'sem',pres:[['Bolsa',1]]},
+ 'Maíz':{u:'bolsas',cat:'sem',pres:[['Bolsa',1]]},
  'MAP':{u:'tn',cat:'fert',pres:[['Big bag 1 tn',1],['Bolsa 50 kg',0.05]]},
  'Silobolsa 9 pies':{u:'bolsas',cat:'bol',pres:[['Unidad',1]]}
 };
@@ -125,7 +125,7 @@ const RECS={
  gi:[['Glifo líquido','L',2],['Cletodim','L',.25]],
  s2:[['S-metolacloro','L',1],['Glifo líquido','L',1.5]],
  pq:[['Paraquat','L',2.5],['2,4D éster','L',.5]],
- sie_m:[['Maíz Viptera CL','bolsas',.28],['MAP','tn',.1]],
+ sie_m:[['Maíz','bolsas',.28],['MAP','tn',.1]],
  sie_s:[['Semilla de soja','kg',70]],
  pic:[['Silobolsa 9 pies','bolsas',.2]]
 };
@@ -168,7 +168,7 @@ function seedJobs(){
   J('fum','NV',null,27.5,'Fungicida','Cebada picado','2026-10-20','gi',{estado:'hecho',hecho:'2026-10-20'})
  ].filter(j=>!j.cc_dup);
 }
-function seedStock(){return {'Glifo líquido':300,'Atrazina líquida':100,'Paraquat':0,'Cletodim':40,'S-metolacloro':0,'2,4D éster':60,'Heat':12,'Ac. met. sil.':40,'Semilla de soja':0,'Maíz Viptera CL':0,'MAP':2,'Silobolsa 9 pies':0};}
+function seedStock(){return {'Glifo líquido':300,'Atrazina líquida':100,'Paraquat':0,'Cletodim':40,'S-metolacloro':0,'2,4D éster':60,'Heat':12,'Ac. met. sil.':40,'Semilla de soja':0,'Maíz':0,'MAP':2,'Silobolsa 9 pies':0};}
 function seedLotes(){
  return [
   {n:'Lote 6 Alto',campo:'NV',ha:92,cult:'Maíz 2026/27',hist:[
@@ -779,7 +779,7 @@ function askReal(id,fecha){
 function finalizar(j,realMap,nota,fecha){
   j.real=j.rec.map(r=>({p:r.p,u:r.u,q:realMap?realMap[r.p]:r.d*j.ha,plan:r.d*j.ha}));
   j.real.forEach(x=>{S.stock[x.p]=Math.max(0,(S.stock[x.p]||0)-x.q);});
-  j.estado='hecho';j.hecho=(fecha&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&fecha<=HOY)?fecha:HOY;j.aplic=j.ha;j.nota=nota||'';if(nota)j.coment=(j.coment||[]).concat([{f:j.hecho,t:nota}]);if(!j.inicio)j.inicio=j.hecho;markJob(j);markStock();
+  j.estado='hecho';j.hecho=(fecha&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&fecha<=HOY)?fecha:HOY;j.aplic=j.ha;j.nota=nota||'';if(nota)j.coment=(j.coment||[]).concat([{f:j.hecho,t:nota}]);if(!j.inicio)j.inicio=j.hecho;markJob(j);markStock();if(j.tipo==='sie'){const lt=S.lotes.find(l=>l.n===j.lote&&l.campo===j.campo);if(lt){lt.cult=j.cultivo+(j.var?' · '+j.var:'')+' (sembrado '+fdl(j.hecho)+')';markLote(lt);}}
 }
 const ACT={
  async login(){const u=($('#usr').value||'').trim().toLowerCase();const pin=$('#pin').value;
@@ -893,6 +893,6 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.aIn==='ing'&&el.dataset.k==='prov'){S.ing.prov=el.value;}if(el.dataset.aIn==='pres'){/* handled on input */}});
 
 S=freshState();S.ing=newIng();S.agriTab='est';
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
