@@ -789,12 +789,13 @@ const ACT={
      S.user=Object.assign({usuario:u,pin},USERS[u]);S.stack=home();render();return;}
    try{toast('Entrando…');const r=await apiCall('login',{usuario:u,pin});
      S.user={usuario:u,pin,n:r.nombre,rol:r.rol,campos:r.campos};
+     try{localStorage.setItem('tc_sess',JSON.stringify({u,pin}));}catch(_){}
      S.jobs=[];S.stock={};S.lotes=[];S.crono=[];S.compras=[];await cargarTodo();S.toast=null;S.stack=home();render();}
-   catch(e){S.toast=null;toast(String(e.message||e));}},
+   catch(e){S.toast=null;try{localStorage.removeItem('tc_sess');}catch(_){}toast(String(e.message||e));}},
  seeddemo(){if(S.user.rol!=='master')return;S.jobs=seedJobs();S.stock=seedStock();S.lotes=seedLotes();S.crono=JSON.parse(JSON.stringify(crono));
    S.jobs.forEach(markJob);S.lotes.forEach(markLote);S.crono.forEach(markCrono);markStock();toast('Datos de ejemplo cargados y guardados.');},
  fill(e){S.lu=e.dataset.u;render();setTimeout(()=>{const p=$('#pin');if(p)p.focus();},50);},
- salir(){S.user=null;S.stack=[];render();},
+ salir(){try{localStorage.removeItem('tc_sess');}catch(_){}S.user=null;S.stack=[];render();},
  back(){back();},
  go(e){const d=e.dataset;const p={};if(d.tipo)p.tipo=d.tipo;if(d.campo)p.campo=d.campo;if(d.n==='falt'&&d.tipo)S.trabCampo='todos';go(d.n,p);},
  nav(e){nav(e.dataset.v);},
@@ -894,5 +895,7 @@ document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.aIn==='
 
 S=freshState();S.ing=newIng();S.agriTab='est';
 render();
+/* Recordar el usuario en este celular: entra solo, sin pedir usuario y PIN cada vez */
+try{const ss=REAL()&&JSON.parse(localStorage.getItem('tc_sess')||'null');if(ss&&ss.u&&ss.pin){const uu=$('#usr'),pp=$('#pin');if(uu&&pp){uu.value=ss.u;pp.value=ss.pin;ACT.login();}}}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
