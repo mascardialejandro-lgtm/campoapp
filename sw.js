@@ -1,6 +1,7 @@
-/* Trabajos de campo: guarda la app en el celular para abrirla sin señal.
-   Los datos van siempre al servidor (la app los encola si no hay conexión). */
-const V = 'tc-v20';
+/* Trabajos de campo v21: la app se guarda en el celular y abre al instante, con o sin señal.
+   Se actualiza sola en segundo plano: la versión nueva aparece la próxima vez que se abre.
+   Los datos van siempre al servidor (la app los guarda en el celular y los envía cuando hay señal). */
+const V = 'tc-v21';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon-v2-192.png', 'icon-v2-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -12,18 +13,12 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
-  if (u.origin === location.origin) {
-    // la app: primero la red (así se actualiza), si no hay señal la copia guardada
-    e.respondWith(fetch(r).then(res => {
-      const copy = res.clone();
-      caches.open(V).then(c => c.put(r, copy));
-      return res;
-    }).catch(() => caches.match(r).then(m => m || caches.match('index.html'))));
-  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
-    e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
-      const copy = res.clone();
-      caches.open(V).then(c => c.put(r, copy));
-      return res;
-    })));
-  }
+  if (u.origin !== location.origin) return;
+  // primero la copia guardada (abre al instante); en paralelo se baja la nueva para la próxima vez
+  e.respondWith(caches.open(V).then(async c => {
+    const hit = await c.match(r, { ignoreSearch: true }) || (r.mode === 'navigate' ? await c.match('index.html') : null);
+    const net = fetch(r).then(res => { if (res && res.ok) c.put(r, res.clone()); return res; }).catch(() => null);
+    if (hit) { e.waitUntil(net); return hit; }
+    return (await net) || new Response('Sin conexión', { status: 503 });
+  }));
 });

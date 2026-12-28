@@ -199,7 +199,9 @@ const CAP={pulv:200,semb:80};
 function apiUrl(){try{return new URLSearchParams(location.search).get('api')||TC_API_URL||localStorage.getItem('tc_api')||'';}catch(e){return TC_API_URL;}}
 const REAL=()=>!!apiUrl();
 async function apiCall(fn,args){
-  const r=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args:args||{}})});
+  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),25000);
+  let r;try{r=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args:args||{}}),signal:ac.signal});}
+  catch(e){throw new Error(navigator.onLine===false?'Sin conexión':'No responde el servidor');}finally{clearTimeout(tm);}
   const j=await r.json();if(!j.ok)throw new Error(j.error||'Error del servidor');return j.data;
 }
 const DIRTY={jobs:new Map(),lotes:new Map(),crono:new Map(),compras:new Map(),stock:false};
@@ -210,7 +212,13 @@ function markCrono(e){if(!REAL())return;DIRTY.crono.set(e.id,e);schedFlush();}
 function markCompra(c){if(!REAL())return;DIRTY.compras.set(c.id,c);schedFlush();}
 function markStock(){if(!REAL())return;DIRTY.stock=true;schedFlush();}
 function dirtyN(){return DIRTY.jobs.size+DIRTY.lotes.size+DIRTY.crono.size+DIRTY.compras.size+(DIRTY.stock?1:0);}
-function schedFlush(){clearTimeout(SYNC.timer);SYNC.timer=setTimeout(flush,500);render();}
+/* Copia local: la app abre al instante y sin señal con lo último guardado en el celular */
+function saveCache(){try{if(!REAL()||!S.user)return;
+  localStorage.setItem('tc_cache',JSON.stringify({v:21,t:Date.now(),user:{usuario:S.user.usuario,n:S.user.n,rol:S.user.rol,campos:S.user.campos},
+   jobs:S.jobs,stock:S.stock,lotes:S.lotes,crono:S.crono,compras:S.compras,
+   dirty:{jobs:[...DIRTY.jobs.keys()],lotes:[...DIRTY.lotes.keys()],crono:[...DIRTY.crono.keys()],compras:[...DIRTY.compras.keys()],stock:DIRTY.stock}}));}catch(_){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem('tc_cache')||'null');if(!c||!c.user||!c.jobs)return null;return c;}catch(_){return null;}}
+function schedFlush(){clearTimeout(SYNC.timer);SYNC.timer=setTimeout(flush,500);saveCache();render();}
 async function flush(){
   if(!REAL()||SYNC.busy||!dirtyN())return;SYNC.busy=true;
   const pay={jobs:[...DIRTY.jobs.values()],lotes:[...DIRTY.lotes.values()],crono:[...DIRTY.crono.values()],compras:[...DIRTY.compras.values()],stock:DIRTY.stock?S.stock:null};
@@ -220,7 +228,7 @@ async function flush(){
     snap.crono.forEach((v,k)=>{if(DIRTY.crono.get(k)===v)DIRTY.crono.delete(k);});snap.compras.forEach((v,k)=>{if(DIRTY.compras.get(k)===v)DIRTY.compras.delete(k);});
     if(snap.stock)DIRTY.stock=false;SYNC.err=false;}
   catch(e){SYNC.err=true;SYNC.msg=String(e.message||e);}
-  SYNC.busy=false;render();
+  SYNC.busy=false;saveCache();render();
 }
 const CORD={NV:0,CC:1,DP:2};
 const natCmp=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true,sensitivity:'base'});
@@ -228,12 +236,12 @@ const sortLotes=ls=>ls.slice().sort((a,b)=>((CORD[a.campo]??9)-(CORD[b.campo]??9
 async function cargarTodo(){
   const d=await apiCall('getAll',{usuario:S.user.usuario,pin:S.user.pin});
   S.jobs=d.jobs||[];S.stock=Object.assign({},d.stock||{});S.lotes=sortLotes(d.lotes||[]);S.crono=d.crono||[];S.compras=d.compras||[];
-  ensureAll();Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});
+  ensureAll();Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});saveCache();
 }
-setInterval(()=>{if(!REAL()||!S.user)return;if(dirtyN()){flush();return;}
+setInterval(()=>{if(!REAL()||!S.user||navigator.onLine===false)return;if(dirtyN()){flush();return;}
   const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT')||S.sheet)return;
   cargarTodo().then(()=>{SYNC.err=false;render();}).catch(()=>{SYNC.err=true;render();});},30000);
-window.addEventListener('online',()=>flush());
+window.addEventListener('online',()=>{if(dirtyN())flush();else if(S.user)cargarTodo().then(()=>{SYNC.err=false;render();}).catch(()=>{});});
 
 /* ===================== ESTADO ===================== */
 let S={};
@@ -760,7 +768,7 @@ function render(){
   else h=(V[top.n]||V.inicio)();
   const keepFocus=document.activeElement&&document.activeElement.id;
   const sel=keepFocus&&document.activeElement.selectionStart;
-  const bn=(REAL()&&S.user)?(SYNC.err?`<div class="demo" style="background:#9a2a1c">Sin conexión con el servidor: ${dirtyN()} cambio(s) sin guardar. Se reintenta solo.</div>`:dirtyN()?`<div class="demo" style="background:#7a4f00">Guardando…</div>`:''):'';
+  const bn=(REAL()&&S.user)?(SYNC.err?(dirtyN()?`<div class="demo" style="background:#9a2a1c">Sin conexión: ${dirtyN()} cambio(s) guardados en el celular, se envían solos cuando vuelva la señal.</div>`:`<div class="demo" style="background:#4b5648">Sin conexión · usando los datos guardados en el celular</div>`):dirtyN()?`<div class="demo" style="background:#7a4f00">Guardando…</div>`:''):'';
   app.innerHTML=bn+h+sheetHtml()+(S.toast?`<div class="toast">${esc(S.toast)}</div>`:'');
   if(keepFocus){const el=document.getElementById(keepFocus);if(el){el.focus();try{el.setSelectionRange(sel,sel);}catch(e){}}}
 }
@@ -795,7 +803,7 @@ const ACT={
  seeddemo(){if(S.user.rol!=='master')return;S.jobs=seedJobs();S.stock=seedStock();S.lotes=seedLotes();S.crono=JSON.parse(JSON.stringify(crono));
    S.jobs.forEach(markJob);S.lotes.forEach(markLote);S.crono.forEach(markCrono);markStock();toast('Datos de ejemplo cargados y guardados.');},
  fill(e){S.lu=e.dataset.u;render();setTimeout(()=>{const p=$('#pin');if(p)p.focus();},50);},
- salir(){try{localStorage.removeItem('tc_sess');}catch(_){}S.user=null;S.stack=[];render();},
+ salir(){try{localStorage.removeItem('tc_sess');localStorage.removeItem('tc_cache');}catch(_){}S.user=null;S.stack=[];render();},
  back(){back();},
  go(e){const d=e.dataset;const p={};if(d.tipo)p.tipo=d.tipo;if(d.campo)p.campo=d.campo;if(d.n==='falt'&&d.tipo)S.trabCampo='todos';go(d.n,p);},
  nav(e){nav(e.dataset.v);},
@@ -896,6 +904,26 @@ document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.aIn==='
 S=freshState();S.ing=newIng();S.agriTab='est';
 render();
 /* Recordar el usuario en este celular: entra solo, sin pedir usuario y PIN cada vez */
-try{const ss=REAL()&&JSON.parse(localStorage.getItem('tc_sess')||'null');if(ss&&ss.u&&ss.pin){const uu=$('#usr'),pp=$('#pin');if(uu&&pp){uu.value=ss.u;pp.value=ss.pin;ACT.login();}}}catch(_){}
+try{const ss=REAL()&&JSON.parse(localStorage.getItem('tc_sess')||'null');
+ if(ss&&ss.u&&ss.pin){
+  const c=loadCache();
+  if(c&&c.user.usuario===ss.u){
+    /* arranque inmediato con la copia del celular, sin validar el usuario en el servidor */
+    S.user=Object.assign({},c.user,{pin:ss.pin});
+    S.jobs=c.jobs;S.stock=c.stock||{};S.lotes=sortLotes(c.lotes||[]);S.crono=c.crono||[];S.compras=c.compras||[];
+    ensureAll();Object.keys(PROD).forEach(p=>{if(S.stock[p]==null)S.stock[p]=0;});
+    const d=c.dirty||{};
+    (d.jobs||[]).forEach(id=>{const j=S.jobs.find(x=>x.id===id);if(j)DIRTY.jobs.set(id,j);});
+    (d.lotes||[]).forEach(k=>{const l=S.lotes.find(x=>x.campo+'|'+x.n===k);if(l)DIRTY.lotes.set(k,l);});
+    (d.crono||[]).forEach(id=>{const e=S.crono.find(x=>x.id===id);if(e)DIRTY.crono.set(id,e);});
+    (d.compras||[]).forEach(id=>{const e=S.compras.find(x=>x.id===id);if(e)DIRTY.compras.set(id,e);});
+    if(d.stock)DIRTY.stock=true;
+    S.stack=home();render();
+    /* en segundo plano: manda lo pendiente y baja lo nuevo */
+    setTimeout(()=>{if(navigator.onLine===false){SYNC.err=true;render();return;}
+      const p=(dirtyN()?flush():Promise.resolve()).then(()=>dirtyN()?null:cargarTodo().then(()=>{SYNC.err=false;render();}));
+      Promise.resolve(p).catch(e=>{SYNC.err=true;if(/PIN incorrecto/i.test(String(e.message||e)))ACT.salir();else render();});},300);
+  } else {const uu=$('#usr'),pp=$('#pin');if(uu&&pp){uu.value=ss.u;pp.value=ss.pin;ACT.login();}}
+ }}catch(_){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
