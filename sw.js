@@ -1,7 +1,7 @@
 /* Trabajos de campo v21: la app se guarda en el celular y abre al instante, con o sin señal.
    Se actualiza sola en segundo plano: la versión nueva aparece la próxima vez que se abre.
    Los datos van siempre al servidor (la app los guarda en el celular y los envía cuando hay señal). */
-const V = 'tc-v21';
+const V = 'tc-v21b';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon-v2-192.png', 'icon-v2-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

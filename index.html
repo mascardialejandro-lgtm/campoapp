@@ -96,10 +96,11 @@ const PROD={
  'Semilla de soja':{u:'kg',cat:'sem',pres:[['Bolsa 40 kg',40]]},
  'Maíz':{u:'bolsas',cat:'sem',pres:[['Bolsa',1]]},
  'MAP':{u:'tn',cat:'fert',pres:[['Big bag 1 tn',1],['Bolsa 50 kg',0.05]]},
+ 'DAP':{u:'tn',cat:'fert',pres:[['Big bag 1 tn',1],['Bolsa 50 kg',0.05]]},
  'Silobolsa 9 pies':{u:'bolsas',cat:'bol',pres:[['Unidad',1]]}
 };
 const SEMNAMES=['agropiro','lotus tenuis','lotus','vicia','vicia inoculada','raigrás','raigras anual','festuca','alfalfa grupo 9 rr','avena elena','maíz viptera cl'];
-function catOf(p){const k=p.toLowerCase();if(k.indexOf('semilla')===0||SEMNAMES.indexOf(k)>=0)return 'sem';if(k==='map'||k==='urea'||k.indexOf('yeso')===0)return 'fert';if(k.indexOf('silobolsa')===0)return 'bol';return 'fito';}
+function catOf(p){const k=p.toLowerCase();if(k.indexOf('semilla')===0||SEMNAMES.indexOf(k)>=0)return 'sem';if(k==='map'||k==='dap'||k==='urea'||k.indexOf('yeso')===0)return 'fert';if(k.indexOf('silobolsa')===0)return 'bol';return 'fito';}
 function ensureProd(p,u){if(!p||PROD[p])return;u=u||'L';
   const pr=u==='L'?[['Bidón 20 L',20]]:u==='kg'?[['Por kg',1]]:u==='tn'?[['Por tn',1]]:[['Unidad',1]];
   PROD[p]={u:u==='bolsa'?'bolsas':u,cat:catOf(p),pres:pr};}
